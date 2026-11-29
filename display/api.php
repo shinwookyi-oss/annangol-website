@@ -46,6 +46,52 @@ function need_auth(): void {
     if (empty($_SESSION['ok'])) out(['error' => 'auth'], 401);
     session_write_close();
 }
+// The Neighbor TV: turn a share link (theneighbortv.com/s/..., /news/...) into the address of its video file,
+// so the admin can paste the link they copied. Only that one site is ever requested, redirects included.
+const TNT_HOST = 'theneighbortv.com';
+function tnt_get(string $url): array {                     // [status, body, redirect target]
+    $ua = 'Mozilla/5.0 (compatible; AnnanGolDisplay/1.0)';
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 10, CURLOPT_CONNECTTIMEOUT => 5,
+                                CURLOPT_USERAGENT => $ua, CURLOPT_HTTPHEADER => ['Accept: text/html']]);
+        $body = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $loc = (string)curl_getinfo($ch, CURLINFO_REDIRECT_URL); curl_close($ch);
+        return [$code, is_string($body) ? $body : '', $loc];
+    }
+    $ctx = stream_context_create(['http' => ['method' => 'GET', 'header' => "User-Agent: $ua\r\nAccept: text/html", 'timeout' => 10, 'follow_location' => 0, 'ignore_errors' => true]]);
+    $body = @file_get_contents($url, false, $ctx); $code = 0; $loc = '';
+    foreach (($http_response_header ?? []) as $h) {
+        if (preg_match('~^HTTP/\S+\s+(\d{3})~', $h, $m)) $code = (int)$m[1];
+        if (stripos($h, 'Location:') === 0) $loc = trim(substr($h, 9));
+    }
+    return [$code, is_string($body) ? $body : '', $loc];
+}
+function tnt_resolve(string $url, ?callable $get = null): array {
+    $get = $get ?: 'tnt_get';
+    $uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+    $title = '';
+    for ($i = 0; $i < 5; $i++) {
+        $url = (string)preg_replace('~^http://~i', 'https://', $url);
+        $p = parse_url($url);
+        if (!is_array($p) || strtolower((string)($p['scheme'] ?? '')) !== 'https' || !in_array(strtolower((string)($p['host'] ?? '')), [TNT_HOST, 'www.' . TNT_HOST], true)) return ['error' => 'host'];
+        if (preg_match("~/media/($uuid)/main~i", $url, $m)) return ['src' => 'https://' . TNT_HOST . '/media/' . strtolower($m[1]) . '/main', 'title' => $title];
+        [$code, $body, $loc] = $get($url);
+        if ($code >= 300 && $code < 400 && $loc !== '') {
+            $url = preg_match('~^https?://~i', $loc) ? $loc : 'https://' . TNT_HOST . '/' . ltrim($loc, '/');
+            continue;
+        }
+        if ($code !== 200) return ['error' => $code ? "http $code" : 'no connection'];
+        $body = str_replace(['\\/', '\\u002F', '\\u002f'], '/', $body);
+        if ($title === '' && preg_match('~<title[^>]*>(.*?)</title>~is', $body, $t)) {
+            $title = trim(html_entity_decode(strip_tags($t[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            $title = clip(trim((string)preg_replace('~\s*[|·–-]\s*THE NEIGHBOR (TV|TIMES).*$~iu', '', $title)), 60);
+        }
+        if (preg_match("~/media/($uuid)/main~i", $body, $m)) return ['src' => 'https://' . TNT_HOST . '/media/' . strtolower($m[1]) . '/main', 'title' => $title];
+        if (preg_match("~/news/($uuid)~i", $body, $m) && stripos($url, '/news/' . $m[1]) === false) { $url = 'https://' . TNT_HOST . '/news/' . strtolower($m[1]); continue; }
+        return ['error' => 'novideo'];
+    }
+    return ['error' => 'loop'];
+}
 function need_post(): void {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') out(['error' => 'method'], 405);
 }
@@ -547,6 +593,13 @@ try {
     }
 
     // ---------------- Daily photos ----------------
+    if ($a === 'tnt') {                                    // admin: The Neighbor TV share link -> its video file address
+        need_post(); need_auth();
+        $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+        $r = tnt_resolve(trim(clip($in['url'] ?? '', 300)));
+        out($r, isset($r['src']) ? 200 : 422);
+    }
+
     if ($a === 'photos') { out(['photos' => photos_list()]); }   // public: every photo (the admin list uses this)
 
     if ($a === 'photo_add') {                              // admin: one picture (already resized in the browser) + its small version

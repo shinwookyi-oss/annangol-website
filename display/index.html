@@ -1056,7 +1056,8 @@
       var up = it.src && it.src.indexOf('up:') === 0;
       h += '<label class="c6">파일 올리기' + (it.type === 'image' ? ' (JPG · PNG · WEBP · GIF)' : ' (MP4 · WEBM · MOV)') +
         '<input type="file" data-file accept="' + (it.type === 'image' ? 'image/*' : 'video/*') + '"></label>';
-      h += '<label class="c6">또는 파일 주소<input type="text" data-f="src" placeholder="https://..." value="' + esc(up ? '' : it.src) + '"></label>';
+      h += '<label class="c6">또는 파일 주소' + (it.type === 'video' ? ' (The Neighbor TV 공유 주소도 됩니다)' : '') + '<input type="text" data-f="src" placeholder="' + (it.type === 'video' ? 'https://... 또는 https://theneighbortv.com/s/...' : 'https://...') + '" value="' + esc(up ? '' : it.src) + '"></label>';
+      if (it.type === 'video' && it.page) h += '<div class="c12 note">원래 주소: ' + esc(it.page) + '</div>';
       if (it.type === 'image') h += '<label class="c6">또는 준비된 포스터에서 고르기<select data-builtin><option value="">선택…</option>' +
         BUILTIN.map(function (b, n) { return '<option value="' + n + '"' + (b[0] === it.src ? ' selected' : '') + '>' + b[1] + '</option>'; }).join('') + '</select></label>';
       h += '<div class="c6 note" data-upmsg>' + (up ? '올린 파일: ' + esc(it.fileName || it.src.slice(3)) : '') + '</div>';
@@ -1075,8 +1076,12 @@
     return h + '</div></div>';
   }
 
+  // The Neighbor TV (theneighbortv.com) 공유 주소: 유튜브가 아니라 그 사이트의 영상 파일이므로 '동영상' 항목으로 넣는다
+  function isTnt(u) { u = String(u || '').trim(); return /^https?:\/\/(www\.)?theneighbortv\.com\//i.test(u) && !/\/media\/[0-9a-f-]{36}\/main/i.test(u); }
+  function tntResolve(u) { return postJson('tnt', { url: String(u).trim() }).then(function (r) { return r.ok && r.data && r.data.src ? r.data : null; }).catch(function () { return null; }); }
   function ytHint(it) {
     var y = ytParse(it.src), has = String(it.src || '').trim();
+    if (String(it.src || '').split('\n').some(isTnt)) return '<span class="warn">The Neighbor TV 주소가 들어 있습니다. 유튜브 영상이 아니어서 "동영상" 항목으로 넣어야 재생됩니다.</span> <button data-tntmove>동영상 항목으로 옮기기</button>';
     if (has && !y.list && !y.videos.length) return '<span class="warn">유튜브 주소를 인식하지 못했습니다.</span>';
     if (y.list && /^PL/.test(y.list) && y.list.length !== 34 && y.list.length !== 18) return '<span class="warn">재생목록 주소가 완전하지 않아 보입니다 (list= 뒤가 ' + y.list.length + '자, 보통 34자). 유튜브에서 재생목록 주소 전체를 다시 복사해 주세요.</span>';
     if (y.list) return '재생목록으로 인식했습니다. 재생목록은 "공개" 또는 "일부 공개"여야 재생됩니다.';
@@ -1317,7 +1322,7 @@
 
     h += '<h2>재생 목록</h2><div class="addrow">' +
       '<button data-add="youtube">+ 유튜브 (영상 · 재생목록)</button><button data-add="music">+ 사이사이 음악 영상 (유튜브)</button><button data-add="image">+ 이미지 · 포스터</button>' +
-      '<button data-add="video">+ 동영상 파일</button><button data-add="menu">+ 짬밥 메뉴</button><button data-add="text">+ 안내 문구</button></div><div id="items">';
+      '<button data-add="video">+ 동영상 파일 · The Neighbor TV</button><button data-add="menu">+ 짬밥 메뉴</button><button data-add="text">+ 안내 문구</button></div><div id="items">';
     state.items.forEach(function (it, i) { h += itemCard(it, i); });
     h += '</div><p class="note">지금 시간대 재생 항목 — 보드(세로): ' + eligible('board').length + '개 · TV(가로): ' + eligible('tv').length + '개</p>';
 
@@ -1396,6 +1401,27 @@
       });
       return;
     }
+    if (t.hasAttribute('data-tntmove')) {
+      var mi = state.items[+t.closest('.card').dataset.i], mls = String(mi.src || '').split('\n');
+      var tl = mls.filter(isTnt), rest = mls.filter(function (x) { return x.trim() && !isTnt(x); });
+      t.disabled = true; t.textContent = '영상 주소를 찾는 중…';
+      Promise.all(tl.map(tntResolve)).then(function (rs) {
+        var made = [], miss = [];
+        rs.forEach(function (r, n) {
+          if (!r) { miss.push(tl[n]); return; }
+          var v = newItem('video'); v.src = r.src; v.page = tl[n].trim(); v.screens = mi.screens || 'all';
+          v.label = (mi.every ? '음악 영상 · ' : '') + (r.title || 'The Neighbor TV 영상');
+          if (mi.every) v.every = mi.every; if (mi.maxMin) v.maxMin = mi.maxMin;
+          made.push(v);
+        });
+        if (!made.length) { t.disabled = false; t.textContent = '영상을 찾지 못했습니다 · 다시 시도'; return; }
+        var left = rest.concat(miss), at = state.items.indexOf(mi);
+        if (left.length) { mi.src = left.join('\n'); Array.prototype.splice.apply(state.items, [at + 1, 0].concat(made)); }
+        else Array.prototype.splice.apply(state.items, [at, 1].concat(made));
+        renderAdmin(); dirty();
+      });
+      return;
+    }
     if (t.hasAttribute('data-ytadd') || t.dataset.ytdel) {
       var ci = +t.closest('.card').dataset.i, yi = state.items[ci], ls = String(yi.src || '').split('\n');
       if (t.dataset.ytdel) ls.splice(+t.dataset.ytdel, 1); else ls.push('');
@@ -1453,6 +1479,19 @@
   adminEl.addEventListener('change', function (e) {
     var t = e.target;
     if (t.dataset.set && t.type === 'checkbox') { state.settings[t.dataset.set] = t.checked; dirty(); return; }
+    if (t.dataset.f === 'src' && isTnt(t.value)) {   // 동영상 항목에 The Neighbor TV 공유 주소를 넣으면 영상 파일 주소로 바꿔 준다
+      var vit = state.items[+t.closest('.card').dataset.i], vorig = t.value.trim();
+      if (vit && vit.type === 'video') {
+        setMsg('The Neighbor TV 영상 주소를 찾는 중…');
+        tntResolve(vorig).then(function (r) {
+          if (!r) { setMsg('The Neighbor TV 주소에서 영상을 찾지 못했습니다. 주소를 다시 확인해 주세요.'); return; }
+          vit.src = r.src; vit.page = vorig;
+          if (!vit.label || vit.label === TYPE_NAME.video) vit.label = r.title || 'The Neighbor TV 영상';
+          renderAdmin(); dirty();
+        });
+        return;
+      }
+    }
     if (t.hasAttribute('data-builtin')) {
       var bi = BUILTIN[+t.value], bit = state.items[+t.closest('.card').dataset.i];
       if (t.value === '' || !bi) return;
