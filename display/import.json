@@ -1,31 +1,13 @@
 {
- "id": "daily-photo-slides-2026-11-21",
- "items_set": {
-  "imp-dosirock-p": {
-   "on": false
-  },
-  "imp-dosirock-l": {
-   "on": false
-  }
- },
+ "id": "tnt-video-2026-11-29",
  "items_add": [
   {
-   "id": "ph-tray",
-   "type": "menu",
-   "view": "phtray",
-   "label": "오늘의 식판 사진",
-   "seconds": 12,
-   "from": "",
-   "to": "",
-   "screens": "all",
-   "on": true
-  },
-  {
-   "id": "ph-box",
-   "type": "menu",
-   "view": "phbox",
-   "label": "오늘의 도시락 사진 (K-DosiRock)",
-   "seconds": 14,
+   "id": "tnt-moon-well",
+   "type": "video",
+   "label": "음악 영상 · 달은 가도 우물은 남아 (The Neighbor TV)",
+   "src": "https://theneighbortv.com/media/dd0d62df-7e15-4509-aa62-abcd8581ba6c/main",
+   "every": 3,
+   "maxMin": "",
    "from": "",
    "to": "",
    "screens": "all",
