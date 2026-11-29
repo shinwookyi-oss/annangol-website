@@ -1,17 +1,12 @@
 {
- "id": "tnt-video-2026-11-29",
- "items_add": [
-  {
-   "id": "tnt-moon-well",
-   "type": "video",
-   "label": "음악 영상 · 달은 가도 우물은 남아 (The Neighbor TV)",
-   "src": "https://theneighbortv.com/media/dd0d62df-7e15-4509-aa62-abcd8581ba6c/main",
-   "every": 3,
-   "maxMin": "",
-   "from": "",
-   "to": "",
-   "screens": "all",
-   "on": true
+  "id": "week-2026-11-30-auto",
+  "schedule": {
+    "2026-11-30": {"main": "제육볶음", "soup": "순두부국", "sides": "깍두기 · 시금치나물 · 계란말이 · 멸치조림", "mainEn": "Spicy stir-fried pork", "soupEn": "Soft tofu soup", "sidesEn": "Radish kimchi · Spinach · Rolled omelet · Braised anchovies", "kcal": "880", "pro": "49", "fat": "37"},
+    "2026-12-01": {"main": "카레", "soup": "콩나물국", "sides": "김치 · 브로콜리 · 무생채 · 콩자반", "mainEn": "Korean curry", "soupEn": "Bean sprout soup", "sidesEn": "Kimchi · Broccoli · Radish salad · Sweet black beans", "kcal": "770", "pro": "32", "fat": "24"},
+    "2026-12-02": {"main": "못난이 돼지", "soup": "계란국", "sides": "깍두기 · 깻잎 · 두부조림 · 감자볶음", "mainEn": "Monnani pork", "soupEn": "Egg drop soup", "sidesEn": "Radish kimchi · Perilla leaves · Braised tofu · Stir-fried potato", "kcal": "860", "pro": "43", "fat": "35"},
+    "2026-12-03": {"main": "불고기", "soup": "된장찌개", "sides": "김치 · 시금치나물 · 동그랑소세지 · 무생채", "mainEn": "Bulgogi", "soupEn": "Soybean paste stew", "sidesEn": "Kimchi · Spinach · Egg-battered sausage · Radish salad", "kcal": "880", "pro": "46", "fat": "36"},
+    "2026-12-04": {"main": "소불고기", "soup": "섞어탕국", "sides": "깍두기 · 브로콜리 · 계란말이 · 콩나물무침", "mainEn": "Beef bulgogi", "soupEn": "Seokkeo-tang soup", "sidesEn": "Radish kimchi · Broccoli · Rolled omelet · Bean sprouts", "kcal": "840", "pro": "49", "fat": "31"},
+    "2026-12-05": {"main": "태능 양념 돼지", "soup": "아난골 무국", "sides": "김치 · 미역줄기 · 동그랑소세지 · 고추장아찌", "mainEn": "Taeneung-style marinated pork", "soupEn": "AnnanGol radish soup", "sidesEn": "Kimchi · Seaweed stems · Egg-battered sausage · Pickled peppers", "kcal": "890", "pro": "44", "fat": "38"},
+    "2026-12-06": {"main": "오징어볶음", "soup": "미역국", "sides": "깍두기 · 깻잎 · 감자볶음 · 콩자반", "mainEn": "Spicy stir-fried squid", "soupEn": "Seaweed soup", "sidesEn": "Radish kimchi · Perilla leaves · Stir-fried potato · Sweet black beans", "kcal": "750", "pro": "40", "fat": "22"}
   }
- ]
 }
