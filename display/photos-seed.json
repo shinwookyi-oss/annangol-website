@@ -500,6 +500,46 @@
    "th": "img/daily/2026-11-28-box-l-th.jpg",
    "cap": "",
    "capEn": ""
+  },
+  {
+   "id": "seed-2026-11-29-tray",
+   "date": "2026-11-29",
+   "kind": "tray",
+   "size": "",
+   "src": "img/daily/2026-11-29-tray.jpg",
+   "th": "img/daily/2026-11-29-tray-th.jpg",
+   "cap": "",
+   "capEn": ""
+  },
+  {
+   "id": "seed-2026-11-29-box-s",
+   "date": "2026-11-29",
+   "kind": "box",
+   "size": "S",
+   "src": "img/daily/2026-11-29-box-s.jpg",
+   "th": "img/daily/2026-11-29-box-s-th.jpg",
+   "cap": "",
+   "capEn": ""
+  },
+  {
+   "id": "seed-2026-11-29-box-m",
+   "date": "2026-11-29",
+   "kind": "box",
+   "size": "M",
+   "src": "img/daily/2026-11-29-box-m.jpg",
+   "th": "img/daily/2026-11-29-box-m-th.jpg",
+   "cap": "",
+   "capEn": ""
+  },
+  {
+   "id": "seed-2026-11-29-box-l",
+   "date": "2026-11-29",
+   "kind": "box",
+   "size": "L",
+   "src": "img/daily/2026-11-29-box-l.jpg",
+   "th": "img/daily/2026-11-29-box-l-th.jpg",
+   "cap": "",
+   "capEn": ""
   }
  ]
 }
