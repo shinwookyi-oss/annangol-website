@@ -41,6 +41,16 @@ function start_session(): void {
                                'httponly' => true, 'samesite' => 'Strict']);
     session_start();
 }
+function device_secret(): string {
+    $f = display_dir() . '/device.key';
+    if (!is_file($f)) @file_put_contents($f, bin2hex(random_bytes(32)), LOCK_EX);
+    return trim((string)@file_get_contents($f));
+}
+function device_token_ok(string $t): bool {
+    if (!preg_match('~^([0-9a-f]{16})\.([0-9a-f]{64})$~', $t, $m)) return false;
+    $s = device_secret();
+    return $s !== '' && hash_equals(hash_hmac('sha256', $m[1], $s), $m[2]);
+}
 function need_auth(): void {
     start_session();
     if (empty($_SESSION['ok'])) out(['error' => 'auth'], 401);
@@ -550,6 +560,34 @@ try {
         sleep(1); out(['error' => 'password'], 403);
     }
     if ($a === 'logout') { need_post(); start_session(); $_SESSION = []; session_destroy(); out(['authed' => false]); }
+
+    // Store screens (board, TVs) may change which video categories play without the admin login: the screen is
+    // registered once with the admin password and keeps a signed token; that token can change nothing else.
+    if ($a === 'device_register') {
+        need_post();
+        $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+        if (password_verify((string)($in['password'] ?? ''), display_hash())) {
+            $id = bin2hex(random_bytes(8));
+            out(['token' => $id . '.' . hash_hmac('sha256', $id, device_secret())]);
+        }
+        sleep(1); out(['error' => 'password'], 403);
+    }
+    if ($a === 'cats_set') {
+        need_post();
+        $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+        if (!device_token_ok((string)($in['token'] ?? ''))) out(['error' => 'auth'], 401);
+        $pc = [];
+        foreach (array_slice((array)($in['playCats'] ?? []), 0, 20) as $v) if (is_string($v) && preg_match('~^[\w-]{1,32}$~', $v) && !in_array($v, $pc, true)) $pc[] = $v;
+        $f = display_dir() . '/state.json';
+        $state = is_file($f) ? json_decode((string)file_get_contents($f), true) : null;
+        if (!is_array($state) || !is_array($state['items'] ?? null)) out(['error' => 'no_state'], 409);
+        if (!is_array($state['settings'] ?? null)) $state['settings'] = [];
+        $state['settings']['playCats'] = $pc;
+        $json = json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if (file_put_contents("$f.tmp", $json, LOCK_EX) === false || !rename("$f.tmp", $f)) out(['error' => 'write'], 500);
+        clearstatcache();
+        out(['ok' => true, 'playCats' => $pc, 'version' => (string)filemtime($f) . '-' . strlen($json)]);
+    }
 
     if ($a === 'save') {
         need_post(); need_auth();

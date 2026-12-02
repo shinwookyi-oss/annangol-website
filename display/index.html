@@ -171,6 +171,23 @@
 
   #mutebadge { position:absolute; left:calc(2 * var(--u)); top:calc(2 * var(--u)); z-index:25; pointer-events:none; background:rgba(0,0,0,.72);
     color:#fff; font-size:calc(2.4 * var(--u)); padding:calc(1 * var(--u)) calc(2 * var(--u)); border-radius:calc(1 * var(--u)); }
+  /* 재생 중 화면을 누르면 나오는 영상 분류 선택 */
+  #catpanel { position:absolute; top:0; right:0; bottom:0; left:0; z-index:28; background:rgba(0,0,0,.78); display:flex; align-items:center; justify-content:center; cursor:auto; }
+  #catpanel.hidden { display:none; }
+  .cp-box { width:calc(92 * var(--u)); max-height:92%; overflow:auto; background:var(--ink); border:calc(.3 * var(--u)) solid var(--gold); border-radius:calc(2.4 * var(--u)); padding:calc(4 * var(--u)); }
+  .cp-box h2 { font-size:calc(5 * var(--u)); font-weight:900; margin:0 0 calc(3 * var(--u)); color:var(--cream); }
+  .cp-box h2 small { font-size:.5em; color:var(--muted); font-weight:700; margin-left:.6em; }
+  .cp-grid { display:flex; flex-wrap:wrap; gap:calc(1.6 * var(--u)); }
+  .cpb { font:inherit; font-size:calc(3.4 * var(--u)); font-weight:700; padding:calc(2.2 * var(--u)) calc(3 * var(--u)); border-radius:calc(1.6 * var(--u)); border:calc(.3 * var(--u)) solid #6b5a4c; background:#2a1d15; color:var(--cream); cursor:pointer; }
+  .cpb small { font-size:.6em; font-weight:400; color:var(--muted); margin-left:.5em; }
+  .cpb.on { background:var(--red); border-color:var(--red); color:#fff; }
+  .cpb.on small { color:#ffe1e1; }
+  .cpb:focus { outline:calc(.5 * var(--u)) solid var(--gold); outline-offset:calc(.3 * var(--u)); }
+  .cp-now { font-size:calc(2.8 * var(--u)); color:var(--gold); font-weight:700; margin:calc(3 * var(--u)) 0 0; }
+  .cp-tip { font-size:calc(2.2 * var(--u)); color:var(--muted); margin:calc(1.2 * var(--u)) 0 calc(2.4 * var(--u)); line-height:1.45; }
+  .cp-warn { font-size:calc(2.6 * var(--u)); color:#ff9c8f; margin:calc(1.6 * var(--u)) 0; }
+  #cpForm { display:flex; gap:calc(1.6 * var(--u)); margin:calc(2 * var(--u)) 0; }
+  #cpForm input { flex:1; min-width:0; font:inherit; font-size:calc(3.4 * var(--u)); padding:calc(1.8 * var(--u)) calc(2 * var(--u)); border-radius:calc(1.2 * var(--u)); border:0; }
   #corner { position:absolute; top:0; right:0; width:calc(14 * var(--u)); height:calc(14 * var(--u)); z-index:20; }
 
   /* ---------- whiteboard ---------- */
@@ -268,6 +285,8 @@
 <div id="corner"></div>
 <div id="mutebadge" class="hidden">🔇 화면을 터치하거나 리모컨의 확인(OK) 버튼을 누르면 소리가 켜집니다</div>
 
+<div id="catpanel" class="hidden"><div class="cp-box"><h2>영상 분류 선택<small>Choose what plays</small></h2><div id="cpBody"></div></div></div>
+
 <div id="start">
   <img class="s-logo" src="media/logo.png" alt="AnnanGol 아난골">
   <h1>AnnanGol <span>Display</span></h1>
@@ -287,6 +306,7 @@
       <button class="seg" data-rot="270">270°</button>
     </div>
   </div>
+  <p>재생 중 영상 분류 고르기: 화면을 터치하거나 리모컨의 확인(OK) 버튼</p>
   <p>재생 중 이 화면으로 돌아오기: 오른쪽 위 모서리를 빠르게 3번 터치 · 리모컨은 위쪽(▲) 버튼을 빠르게 3번 · 키보드는 Esc</p>
 </div>
 
@@ -551,6 +571,67 @@
   }
   document.addEventListener('pointerdown', wake, true);
   document.addEventListener('keydown', wake, true);
+  /* ---------- 재생 중 영상 분류 선택 (보드는 터치, TV는 리모컨 확인 버튼) ---------- */
+  var catPanel = document.getElementById('catpanel'), cpBody = document.getElementById('cpBody'), cpTimer = null, cpChanged = false, DEVTOK_KEY = 'annangol-display-devtoken';
+  function devTok() { try { return localStorage.getItem(DEVTOK_KEY) || ''; } catch (e) { return ''; } }
+  function cpIsOpen() { return !catPanel.classList.contains('hidden'); }
+  function cpIdle(ms) { clearTimeout(cpTimer); cpTimer = setTimeout(function () { cpClose(); }, ms || 15000); }
+  function cpOpen() { if (!running || cpIsOpen()) return; catPanel.classList.remove('hidden'); cpRender(''); }
+  function cpClose(quiet) {
+    clearTimeout(cpTimer);
+    if (!cpIsOpen()) return;
+    catPanel.classList.add('hidden'); cpBody.innerHTML = '';
+    if (cpChanged && !quiet && running) { cpChanged = false; chain = null; next(); }   // 고른 분류를 바로 적용
+    cpChanged = false;
+  }
+  function cpRender(msg) {
+    var h;
+    if (!devTok()) {
+      h = '<p class="cp-tip" style="font-size:calc(2.8 * var(--u));color:var(--cream)">이 화면에서 분류를 바꾸려면 처음 한 번만 관리자 암호를 넣어 주세요.<br>Enter the admin password once to change categories on this screen.</p>' +
+        '<form id="cpForm"><input type="password" id="cpPw" autocomplete="off" placeholder="관리자 암호 · Password"><button class="cpb on" type="submit">확인</button></form>' +
+        (msg ? '<p class="cp-warn">' + msg + '</p>' : '') + '<button class="cpb" data-cpclose>닫기 · Close</button>';
+      cpBody.innerHTML = h; cpIdle(90000);
+      var pw = document.getElementById('cpPw'); if (pw) { try { pw.focus(); } catch (e) {} }
+      return;
+    }
+    var pc = state.settings.playCats || [], nn = catCount('none');
+    h = '<div class="cp-grid"><button class="cpb' + (!pc.length ? ' on' : '') + '" data-cp="">전체 재생<small>All</small></button>';
+    state.settings.cats.forEach(function (c) { h += '<button class="cpb' + (pc.indexOf(c.id) >= 0 ? ' on' : '') + '" data-cp="' + esc(c.id) + '">' + esc(c.name) + '<small>' + catCount(c.id) + '</small></button>'; });
+    if (nn) h += '<button class="cpb' + (pc.indexOf('none') >= 0 ? ' on' : '') + '" data-cp="none">분류 안 된 음악<small>' + nn + '</small></button>';
+    h += '</div><div class="cp-now">지금 재생: ' + (pc.length ? esc(pc.map(catName).join(' + ')) : '전체') + '</div>' +
+      (msg ? '<p class="cp-warn">' + msg + '</p>' : '') +
+      '<p class="cp-tip">여러 분류를 함께 고를 수 있습니다. 메뉴 · 포스터 · 사진은 항상 나옵니다. 고른 분류는 모든 화면에 적용됩니다.<br>You can pick more than one. Applies to every screen.</p>' +
+      '<button class="cpb" data-cpclose>닫기 · Close</button>';
+    var had = document.activeElement && document.activeElement.getAttribute ? document.activeElement.getAttribute('data-cp') : null;
+    cpBody.innerHTML = h; cpIdle();
+    var f = (had !== null && cpBody.querySelector('[data-cp="' + had + '"]')) || cpBody.querySelector('.cpb.on') || cpBody.querySelector('.cpb');
+    if (f) { try { f.focus(); } catch (e) {} }
+  }
+  catPanel.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('button') : null;
+    if (!t) { if (e.target === catPanel) cpClose(); return; }
+    if (t.hasAttribute('data-cpclose')) { cpClose(); return; }
+    if (!t.hasAttribute('data-cp')) return;
+    var k = t.getAttribute('data-cp'), pcs = state.settings.playCats || [];
+    if (!k) pcs = []; else if (pcs.indexOf(k) >= 0) pcs = pcs.filter(function (x) { return x !== k; }); else pcs = pcs.concat([k]);
+    state.settings.playCats = pcs; cpChanged = true; cpRender('');
+    postJson('cats_set', { token: devTok(), playCats: pcs }).then(function (r) {
+      if (r.status === 401) { try { localStorage.removeItem(DEVTOK_KEY); } catch (x) {} if (cpIsOpen()) cpRender('이 화면의 등록이 풀렸습니다. 암호를 다시 넣어 주세요.'); return; }
+      if (!r.ok) { if (cpIsOpen()) cpRender('저장하지 못했습니다. 잠시 후 다시 눌러 주세요.'); return; }
+      version = r.data.version;
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ state: state, version: version })); } catch (x) {}
+    }).catch(function () { if (cpIsOpen()) cpRender('인터넷 연결을 확인해 주세요. 이 화면에서만 임시로 적용됩니다.'); });
+  });
+  catPanel.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var pw = document.getElementById('cpPw'); if (!pw || !pw.value) return;
+    postJson('device_register', { password: pw.value }).then(function (r) {
+      if (r.ok && r.data.token) { try { localStorage.setItem(DEVTOK_KEY, r.data.token); } catch (x) {} cpRender(''); }
+      else cpRender('암호가 맞지 않습니다.');
+    }).catch(function () { cpRender('인터넷 연결을 확인해 주세요.'); });
+  });
+  catPanel.addEventListener('input', function () { cpIdle(90000); });
+  document.getElementById('stage').addEventListener('click', function () { cpOpen(); });
   function clearLayer(el) {
     if (!el) return;
     if (el._cleanup) { try { el._cleanup(); } catch (e) {} el._cleanup = null; }
@@ -563,7 +644,7 @@
     old.forEach(function (o) { o.classList.remove('on'); setTimeout(function () { clearLayer(o); }, 900); });
   }
   function stopAll() {
-    chain = null; token++; clearTimeout(timer); running = false;
+    cpClose(true); chain = null; token++; clearTimeout(timer); running = false;
     Array.prototype.slice.call(stage.children).forEach(clearLayer);
     root.classList.remove('playing');
   }
@@ -989,6 +1070,18 @@
   var ups = [];
   document.addEventListener('keydown', function (e) {
     if (!running) return;
+    if (cpIsOpen()) {   // 분류 선택 창: 방향 버튼으로 옮기고 확인으로 고른다. 뒤로/Esc는 닫기
+      var typing = e.target && e.target.tagName === 'INPUT';
+      if (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack' || (e.key === 'Backspace' && !typing)) { e.preventDefault(); cpClose(); return; }
+      if (e.key.indexOf('Arrow') === 0 && !(typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))) {
+        var bs = Array.prototype.slice.call(cpBody.querySelectorAll('button, input')), at = bs.indexOf(document.activeElement);
+        var to = bs[(at + ((e.key === 'ArrowDown' || e.key === 'ArrowRight') ? 1 : bs.length - 1)) % bs.length];
+        if (to) { e.preventDefault(); try { to.focus(); } catch (x) {} }
+      }
+      cpIdle(devTok() ? 15000 : 90000);
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Select' || e.key === 'OK') { e.preventDefault(); cpOpen(); return; }
     if (e.key === 'Escape') { showStart(false); return; }
     if (e.key === 'ArrowUp') {   // 리모컨: 위쪽 방향 버튼을 빠르게 3번
       var t = Date.now(); ups = ups.filter(function (x) { return t - x < 2000; }); ups.push(t);
