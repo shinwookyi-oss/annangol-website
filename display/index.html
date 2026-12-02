@@ -1206,10 +1206,12 @@
     if (nn) h += '<button data-catplay="none"' + (pc.indexOf('none') >= 0 ? ' class="on"' : '') + '>분류 안 된 음악<small>' + nn + '개</small></button>';
     h += '</div><div class="catnow">지금 재생: ' + (pc.length ? esc(pc.map(catName).join(' + ')) + ' <span class="note">(메뉴 · 포스터 · 홍보 영상은 항상 함께 나옵니다)</span>' : '전체') + '</div>';
     if (pc.length && !pc.some(function (k) { return catCount(k) > 0; })) h += '<div class="warn">고른 분류에 들어 있는 영상이 없습니다. 아래 재생 목록에서 영상마다 분류를 정해 주세요.</div>';
-    h += '<div style="margin-top:8px"><button data-catsort>영상 분류하기 (썸네일 · 제목을 보면서)</button></div>';
-    h += '<details style="margin-top:8px"' + (catsOpen ? ' open' : '') + '><summary class="note" style="cursor:pointer">분류 이름 고치기 · 추가 · 삭제</summary>';
-    s.cats.forEach(function (c, n) { h += '<div class="catedit"><input type="text" data-catname="' + n + '" value="' + esc(c.name) + '"><button class="danger" data-catdel="' + n + '">삭제</button></div>'; });
-    return h + '<button data-catadd>+ 분류 추가</button></details>';
+    h += '<div class="addrow" style="margin-top:10px"><button data-catsort>영상 분류하기 (썸네일 · 제목을 보면서)</button>' +
+      '<button data-catedit' + (catsOpen ? ' class="on"' : '') + '>분류 고치기 · 추가 · 삭제</button></div>';
+    if (!catsOpen) return h;
+    h += '<div class="card"><b>분류 목록</b><p class="note" style="margin:4px 0 8px">이름을 고치면 바로 저장됩니다. 분류를 지우면 그 분류였던 영상은 "분류 안 됨"으로 돌아갑니다.</p>';
+    s.cats.forEach(function (c, n) { h += '<div class="catedit"><input type="text" data-catname="' + n + '" value="' + esc(c.name) + '"><span class="note">' + catCount(c.id) + '개</span><button class="danger" data-catdel="' + n + '">삭제</button></div>'; });
+    return h + '<div class="addrow" style="margin-bottom:0"><button data-catadd>+ 분류 추가</button><button data-catedit>닫기</button></div></div>';
   }
   // 유튜브 영상 제목: 분류할 때 어떤 영상인지 알 수 있게 서버에서 받아 와 카드에 보여준다
   var ytTitles = {}, ytAsked = {};
@@ -1644,7 +1646,12 @@
     if (t.dataset.compact) { adminCompact = t.dataset.compact === '1'; renderAdmin(); return; }
     if (t.hasAttribute('data-catsort')) { adminFilter = catCount('none') ? 'none' : ''; adminCompact = true; renderAdmin(); var il = document.getElementById('items'); if (il && il.scrollIntoView) il.scrollIntoView(); return; }
     if (cb && cb.hasAttribute('data-catview')) { adminFilter = cb.getAttribute('data-catview'); renderAdmin(); return; }
-    if (t.hasAttribute('data-catadd')) { catsOpen = true; state.settings.cats.push({ id: 'c' + uid(), name: '새 분류' }); renderAdmin(); dirty(); return; }
+    if (t.hasAttribute('data-catedit')) { catsOpen = !catsOpen; renderAdmin(); return; }
+    if (t.hasAttribute('data-catadd')) {
+      catsOpen = true; state.settings.cats.push({ id: 'c' + uid(), name: '새 분류' }); renderAdmin(); dirty();
+      var ni = adminEl.querySelectorAll('[data-catname]'); if (ni.length) { var nl = ni[ni.length - 1]; try { nl.focus(); nl.select(); } catch (x) {} }
+      return;
+    }
     if (t.dataset.catdel) {
       if (!t.dataset.sure) { t.dataset.sure = '1'; t.textContent = '한 번 더 누르면 삭제'; return; }
       catsOpen = true;
@@ -1764,6 +1771,7 @@
   adminEl.addEventListener('change', function (e) {
     var t = e.target;
     if (t.dataset.set && t.type === 'checkbox') { state.settings[t.dataset.set] = t.checked; dirty(); return; }
+    if (t.dataset.catname) { renderAdmin(); return; }
     if (t.dataset.yt !== undefined && t.dataset.yt !== '') { var ycc = t.closest('.card'); if (ycc) tntFill(state.items[+ycc.dataset.i], ycc); }
     if (t.dataset.f === 'src' && isTnt(t.value)) {   // 동영상 항목에 The Neighbor TV 공유 주소를 넣으면 영상 파일 주소로 바꿔 준다
       var vit = state.items[+t.closest('.card').dataset.i], vorig = t.value.trim();
