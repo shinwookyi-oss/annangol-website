@@ -203,6 +203,15 @@
   .catedit { display:flex; gap:8px; align-items:center; margin:6px 0; }
   .catedit input { flex:1; max-width:360px; }
   .yttl { font-size:13px; color:#6b6359; margin:2px 0 8px; line-height:1.45; }
+  .vrow { display:flex; align-items:center; gap:10px; margin:4px 0; }
+  .vrow img { width:128px; height:72px; object-fit:cover; border-radius:6px; background:#ddd; flex:0 0 auto; display:block; }
+  .vrow .ph { width:128px; height:72px; border-radius:6px; background:#1b1815; color:#fff; font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; text-align:center; flex:0 0 auto; }
+  .vrow a { color:inherit; }
+  .card.crow { display:flex; align-items:center; gap:14px; padding:10px 14px; }
+  .card.crow .cmain { flex:1; min-width:0; }
+  .card.crow .cname { font-size:13px; color:#6b6359; margin-bottom:2px; }
+  .card.crow select { flex:0 0 220px; max-width:40%; }
+  @media (max-width:700px) { .card.crow { flex-wrap:wrap; } .card.crow select { flex:1 1 100%; max-width:none; } }
   .yttl b { color:#1b1815; font-weight:700; }
   .addrow { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 14px; align-items:center; }
   .card { background:#fff; border:1px solid #d9d2c6; border-radius:12px; padding:14px; margin-bottom:10px; }
@@ -500,7 +509,7 @@
   function playable(item) {
     if (!item.on) return false;
     if (item.until && ymd(new Date()) > item.until) return false;
-    if (item.type === 'youtube') { var y = ytParse(item.src); return !!(y.video || y.list); }
+    if (item.type === 'youtube') { var y = ytParse(item.src); return !!(y.video || y.list || mixEntries(item)); }
     if (item.type === 'image' || item.type === 'video') return !!item.src;
     if (item.type === 'menu' && item.view === 'phtray') return latestPh('tray').list.length > 0;   // 사진이 없으면 건너뛴다
     if (item.type === 'menu' && item.view === 'phbox') return latestPh('box').list.length > 0;
@@ -554,7 +563,7 @@
     old.forEach(function (o) { o.classList.remove('on'); setTimeout(function () { clearLayer(o); }, 900); });
   }
   function stopAll() {
-    token++; clearTimeout(timer); running = false;
+    chain = null; token++; clearTimeout(timer); running = false;
     Array.prototype.slice.call(stage.children).forEach(clearLayer);
     root.classList.remove('playing');
   }
@@ -562,6 +571,7 @@
 
   function next() {
     if (!running) return;
+    if (chain) { var cf = chain; chain = null; if (!stale && cf()) return; }
     var h = new Date().getHours();
     if (stale || (Date.now() - bootedAt > 20 * 3600 * 1000 && h >= 3 && h < 5)) { location.reload(); return; }
     var my = ++token;
@@ -631,7 +641,42 @@
     swapIn(el);
   }
 
+  // 유튜브 항목에 The Neighbor TV 주소를 함께 넣은 경우: 줄 순서대로 {yt: 영상 번호} 또는 {file: 영상 파일 주소}의 목록으로 만든다.
+  // The Neighbor TV 주소는 관리자 화면에서 영상 파일 주소로 바꿔 item.tnt에 넣어 둔 것만 쓴다. 섞인 것이 없으면 null
+  function mixEntries(item) {
+    if (item._sub || !item.tnt || ytParse(item.src).list) return null;
+    var out = [], has = false;
+    String(item.src || '').split('\n').forEach(function (ln) {
+      ln = ln.trim(); if (!ln) return;
+      var t = item.tnt[ln];
+      if (t && t.src) { out.push({ file: t.src }); has = true; return; }
+      ytParse(ln).videos.forEach(function (id) { out.push({ yt: id }); });
+    });
+    return has ? out : null;
+  }
+  var mixSeq = {}, chain = null;   // chain: 섞인 항목에서 틀 것이 더 남았을 때, 다음 항목으로 가기 전에 부르는 함수
   function show(item, my) {
+    var mix = item.type === 'youtube' ? mixEntries(item) : null;
+    if (mix) {
+      var shufM = !!state.settings.shuffle, one = mix.length === 1 || item.plMode === 'one' || every(item) > 0, st = mixSeq[item.id], idx;
+      if (one) { idx = shufM && mix.length > 1 ? Math.floor(Math.random() * mix.length) : (plIndex[item.id] || 0) % mix.length; plIndex[item.id] = (idx + 1) % mix.length; }
+      else {
+        if (!st || st.n !== mix.length || st.pos >= mix.length) { st = mixSeq[item.id] = { n: mix.length, pos: 0, order: mix.map(function (_, n) { return n; }) }; if (shufM) shuffleArr(st.order); }
+        idx = st.order[st.pos++];
+        if (st.pos < mix.length) chain = function () {   // 이 항목의 다음 영상을 이어서 튼다
+          var cur = state.items.filter(function (i) { return i.id === item.id; })[0];
+          if (!cur || !playable(cur) || !mixEntries(cur)) return false;
+          var m = ++token; clearTimeout(timer); media = null; badge.classList.add('hidden');
+          try { show(cur, m); } catch (e) { after(1500, m); }
+          return true;
+        };
+        else delete mixSeq[item.id];
+      }
+      var sub = {}, k; for (k in item) sub[k] = item[k];
+      sub._sub = true; sub.id = item.id + '#' + idx; sub.plMode = 'all';
+      if (mix[idx].file) { sub.type = 'video'; sub.src = mix[idx].file; } else sub.src = mix[idx].yt;
+      return show(sub, my);
+    }
     var el = layer();
 
     if (item.type === 'menu') { el.innerHTML = menuHtml(item.view || 'today'); swapIn(el); fit(el); after(secs(item, 15), my); return; }
@@ -1058,7 +1103,7 @@
 
   function opt(v, label, cur) { return '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + label + '</option>'; }
   /* ---------- 영상 분류 (관리자) ---------- */
-  var catsOpen = false, adminFilter = '';   // 재생 목록에서 볼 분류: '' 전체, 'none' 분류 안 된 음악, 'etc' 영상이 아닌 항목, 그 밖에는 분류 id
+  var catsOpen = false, adminFilter = '', adminCompact = false;   // 재생 목록에서 볼 분류: '' 전체, 'none' 분류 안 된 음악, 'etc' 영상이 아닌 항목, 그 밖에는 분류 id
   function catCount(k) { return state.items.filter(function (i) { return catKey(i) === k; }).length; }
   function catName(k) { if (k === 'none') return '분류 안 된 음악'; var c = state.settings.cats.filter(function (x) { return x.id === k; })[0]; return c ? c.name : k; }
   function catsHtml() {
@@ -1068,6 +1113,7 @@
     if (nn) h += '<button data-catplay="none"' + (pc.indexOf('none') >= 0 ? ' class="on"' : '') + '>분류 안 된 음악<small>' + nn + '개</small></button>';
     h += '</div><div class="catnow">지금 재생: ' + (pc.length ? esc(pc.map(catName).join(' + ')) + ' <span class="note">(메뉴 · 포스터 · 홍보 영상은 항상 함께 나옵니다)</span>' : '전체') + '</div>';
     if (pc.length && !pc.some(function (k) { return catCount(k) > 0; })) h += '<div class="warn">고른 분류에 들어 있는 영상이 없습니다. 아래 재생 목록에서 영상마다 분류를 정해 주세요.</div>';
+    h += '<div style="margin-top:8px"><button data-catsort>영상 분류하기 (썸네일 · 제목을 보면서)</button></div>';
     h += '<details style="margin-top:8px"' + (catsOpen ? ' open' : '') + '><summary class="note" style="cursor:pointer">분류 이름 고치기 · 추가 · 삭제</summary>';
     s.cats.forEach(function (c, n) { h += '<div class="catedit"><input type="text" data-catname="' + n + '" value="' + esc(c.name) + '"><button class="danger" data-catdel="' + n + '">삭제</button></div>'; });
     return h + '<button data-catadd>+ 분류 추가</button></details>';
@@ -1076,19 +1122,55 @@
   var ytTitles = {}, ytAsked = {};
   try { ytTitles = JSON.parse(localStorage.getItem('annangol-yt-titles')) || {}; } catch (e) { ytTitles = {}; }
   function ytTitleLine(id) { var t = ytTitles[id]; return t && t.t ? '<b>' + esc(t.t) + '</b>' + (t.a ? ' — ' + esc(t.a) : '') : (t ? '<i>제목을 가져오지 못했습니다 (비공개이거나 삭제된 영상일 수 있습니다)</i>' : '제목을 불러오는 중…'); }
+  // 서버가 제목을 못 받아 오면 브라우저에서 한 번 더 시도한다 (공개 oEmbed 중계 서비스)
+  function ytFallback(id) {
+    fetch('https://noembed.com/embed?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id)).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.title) return;
+      ytTitles[id] = { t: String(j.title).slice(0, 120), a: String(j.author_name || '').slice(0, 60) };
+      Array.prototype.forEach.call(adminEl.querySelectorAll('[data-yttitle="' + id + '"]'), function (el) { el.innerHTML = ytTitleLine(id); });
+      var keep = {}; for (var k in ytTitles) if (ytTitles[k].t) keep[k] = ytTitles[k];
+      try { localStorage.setItem('annangol-yt-titles', JSON.stringify(keep)); } catch (e) {}
+    }).catch(function () {});
+  }
   function loadYtTitles() {
     var need = [];
     state.items.forEach(function (i) { if (i.type === 'youtube') ytParse(i.src).videos.forEach(function (id) { if (!ytTitles[id] && !ytAsked[id] && need.indexOf(id) < 0) need.push(id); }); });
     if (!need.length) return;
     var batch = need.slice(0, 10); batch.forEach(function (id) { ytAsked[id] = 1; });
     postJson('yt_titles', { ids: batch }).then(function (r) {
-      if (!r.ok || !r.data.titles) return;
-      for (var id in r.data.titles) { ytTitles[id] = r.data.titles[id];
+      if (!r.ok || !r.data.titles) { batch.forEach(ytFallback); loadYtTitles(); return; }
+      for (var id in r.data.titles) { ytTitles[id] = r.data.titles[id]; if (!ytTitles[id].t) ytFallback(id);
         Array.prototype.forEach.call(adminEl.querySelectorAll('[data-yttitle="' + id + '"]'), function (el) { el.innerHTML = ytTitleLine(id); }); }
       var keep = {}; for (var k in ytTitles) if (ytTitles[k].t) keep[k] = ytTitles[k];
       try { localStorage.setItem('annangol-yt-titles', JSON.stringify(keep)); } catch (e) {}
       loadYtTitles();
-    }).catch(function () {});
+    }).catch(function () { batch.forEach(ytFallback); });
+  }
+  // 한 항목 안의 영상들: 썸네일 + 제목 (유튜브는 누르면 새 창에서 열린다)
+  function vidRows(it, max) {
+    var rows = [];
+    if (it.type === 'youtube') {
+      String(it.src || '').split('\n').forEach(function (ln) {
+        ln = ln.trim(); if (!ln) return;
+        if (isTnt(ln)) { var t = it.tnt && it.tnt[ln]; rows.push('<div class="vrow"><div class="ph">The Neighbor TV</div><div>' + (t && t.src ? '<b>' + esc(t.title || 'The Neighbor TV 영상') + '</b>' : '<i>영상을 아직 찾지 못했습니다</i>') + '</div></div>'); return; }
+        var y = ytParse(ln);
+        if (y.list) { rows.push('<div class="vrow"><div class="ph">재생목록</div><div>유튜브 재생목록</div></div>'); return; }
+        y.videos.forEach(function (id) {
+          rows.push('<div class="vrow"><a href="https://www.youtube.com/watch?v=' + id + '" target="_blank" rel="noopener"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/' + id + '/mqdefault.jpg"></a><div data-yttitle="' + id + '">' + ytTitleLine(id) + '</div></div>');
+        });
+      });
+    } else if (it.type === 'video' && it.src) {
+      var tn = /theneighbortv\.com/i.test(it.src);
+      rows.push('<div class="vrow"><div class="ph">' + (tn ? 'The Neighbor TV' : '동영상 파일') + '</div><div><b>' + esc(it.label || '') + '</b></div></div>');
+    }
+    var more = rows.length - (max || rows.length);
+    return rows.slice(0, max || rows.length).join('') + (more > 0 ? '<div class="note">외 ' + more + '개</div>' : '');
+  }
+  // 간단히 보기: 썸네일 · 제목 · 분류만 한 줄로 (분류 작업용)
+  function itemRow(it, i) {
+    var vid = it.type === 'youtube' || it.type === 'video', music = (parseInt(it.every, 10) || 0) > 0;
+    return '<div class="card crow' + (it.on ? '' : ' off') + '" data-i="' + i + '"><div class="cmain"><div class="cname"><span class="badge ' + it.type + '">' + TYPE_NAME[it.type] + '</span> ' + (i + 1) + '. ' + esc(it.label || '') + (it.on ? '' : ' (꺼짐)') + '</div>' + (vid ? vidRows(it, 4) : '') + '</div>' +
+      (vid ? '<select data-f="cat">' + opt('', music ? '분류 안 됨' : '분류 없음 · 항상 재생', it.cat || '') + state.settings.cats.map(function (c) { return opt(c.id, esc(c.name), it.cat || ''); }).join('') + '</select>' : '') + '</div>';
   }
   function itemCard(it, i) {
     var h = '<div class="card' + (it.on ? '' : ' off') + '" data-i="' + i + '"><div class="head">' +
@@ -1104,10 +1186,9 @@
         state.settings.cats.map(function (c) { return opt(c.id, esc(c.name), it.cat || ''); }).join('') + '</select></label>';
     }
     if (it.type === 'youtube') {
-      var yv = ytParse(it.src).videos;
-      if (yv.length) h += '<div class="c12 yttl">' + yv.slice(0, 6).map(function (id) { return '<div data-yttitle="' + id + '">' + ytTitleLine(id) + '</div>'; }).join('') + '</div>';
+      var vr = vidRows(it, 6); if (vr) h += '<div class="c12 yttl">' + vr + '</div>';
       var lines = String(it.src || '').split('\n');
-      h += '<div class="c6"><div class="note" style="margin-bottom:4px">유튜브 주소 (영상 또는 재생목록)</div>';
+      h += '<div class="c6"><div class="note" style="margin-bottom:4px">유튜브 주소 (영상 또는 재생목록) · The Neighbor TV 공유 주소도 됩니다</div>';
       lines.forEach(function (ln, n) {
         h += '<div class="ytrow"><input type="text" data-yt="' + n + '" placeholder="https://www.youtube.com/watch?v=..." value="' + esc(ln) + '">' +
           (lines.length > 1 ? '<button data-ytdel="' + n + '" title="이 주소 빼기">✕</button>' : '') + '</div>';
@@ -1143,9 +1224,31 @@
   // The Neighbor TV (theneighbortv.com) 공유 주소: 유튜브가 아니라 그 사이트의 영상 파일이므로 '동영상' 항목으로 넣는다
   function isTnt(u) { u = String(u || '').trim(); return /^https?:\/\/(www\.)?theneighbortv\.com\//i.test(u) && !/\/media\/[0-9a-f-]{36}\/main/i.test(u); }
   function tntResolve(u) { return postJson('tnt', { url: String(u).trim() }).then(function (r) { return r.ok && r.data && r.data.src ? r.data : null; }).catch(function () { return null; }); }
+  // 유튜브 항목 안의 The Neighbor TV 주소를 영상 파일 주소로 바꿔 it.tnt에 넣는다 (재생기는 이것을 보고 튼다)
+  function tntFill(it, card) {
+    var lines = String(it.src || '').split('\n').map(function (x) { return x.trim(); }), tl = lines.filter(isTnt);
+    if (it.tnt) { for (var k in it.tnt) if (tl.indexOf(k) < 0) delete it.tnt[k]; }
+    var todo = tl.filter(function (u) { return !(it.tnt && it.tnt[u] && it.tnt[u].src); });
+    if (!todo.length) return;
+    var hint = card && card.querySelector('[data-ythint]'); if (hint) hint.innerHTML = 'The Neighbor TV 영상을 찾는 중…';
+    Promise.all(todo.map(tntResolve)).then(function (rs) {
+      var any = false;
+      rs.forEach(function (r, n) { if (r) { (it.tnt || (it.tnt = {}))[todo[n]] = { src: r.src, title: r.title || '' }; any = true; } });
+      if (any) { renderAdmin(); dirty(); }
+      else if (hint) hint.innerHTML = ytHint(it);
+    });
+  }
   function ytHint(it) {
     var y = ytParse(it.src), has = String(it.src || '').trim();
-    if (String(it.src || '').split('\n').some(isTnt)) return '<span class="warn">The Neighbor TV 주소가 들어 있습니다. 유튜브 영상이 아니어서 "동영상" 항목으로 넣어야 재생됩니다.</span> <button data-tntmove>동영상 항목으로 옮기기</button>';
+    var tl = String(it.src || '').split('\n').map(function (x) { return x.trim(); }).filter(isTnt);
+    if (tl.length) {
+      var okN = tl.filter(function (u) { return it.tnt && it.tnt[u] && it.tnt[u].src; }).length, msg = '';
+      if (y.list) return '<span class="warn">재생목록 주소와 The Neighbor TV 주소는 한 항목에 같이 넣을 수 없습니다. 항목을 나눠 주세요.</span>';
+      if (y.videos.length) msg += '유튜브 영상 ' + y.videos.length + '개 · ';
+      msg += 'The Neighbor TV 영상 ' + okN + '개를 인식했습니다.';
+      if (okN < tl.length) msg += ' <span class="warn">The Neighbor TV 주소 ' + (tl.length - okN) + '개는 아직 영상을 찾지 못했습니다.</span> <button data-tntfind>영상 찾기</button>';
+      return msg;
+    }
     if (has && !y.list && !y.videos.length) return '<span class="warn">유튜브 주소를 인식하지 못했습니다.</span>';
     if (y.list && /^PL/.test(y.list) && y.list.length !== 34 && y.list.length !== 18) return '<span class="warn">재생목록 주소가 완전하지 않아 보입니다 (list= 뒤가 ' + y.list.length + '자, 보통 34자). 유튜브에서 재생목록 주소 전체를 다시 복사해 주세요.</span>';
     if (y.list) return '재생목록으로 인식했습니다. 재생목록은 "공개" 또는 "일부 공개"여야 재생됩니다.';
@@ -1390,8 +1493,9 @@
       '<button data-add="youtube">+ 유튜브 (영상 · 재생목록)</button><button data-add="music">+ 사이사이 음악 영상 (유튜브)</button><button data-add="image">+ 이미지 · 포스터</button>' +
       '<button data-add="video">+ 동영상 파일 · The Neighbor TV</button><button data-add="menu">+ 짬밥 메뉴</button><button data-add="text">+ 안내 문구</button></div>';
     var fl = [['', '전체 ' + state.items.length]].concat(state.settings.cats.map(function (c) { return [c.id, c.name + ' ' + catCount(c.id)]; }), [['none', '분류 안 된 음악 ' + catCount('none')], ['etc', '메뉴 · 포스터 · 기타 ' + catCount('')]]);
-    h += '<div class="addrow"><span class="note">목록에서 보기:</span>' + fl.map(function (f) { return '<button data-catview="' + esc(f[0]) + '"' + (adminFilter === f[0] ? ' class="on"' : '') + '>' + esc(f[1]) + '</button>'; }).join('') + '</div><div id="items">';
-    state.items.forEach(function (it, i) { var k = catKey(it); if (!adminFilter || (adminFilter === 'etc' ? k === '' : k === adminFilter)) h += itemCard(it, i); });
+    h += '<div class="addrow"><span class="note">목록에서 보기:</span>' + fl.map(function (f) { return '<button data-catview="' + esc(f[0]) + '"' + (adminFilter === f[0] ? ' class="on"' : '') + '>' + esc(f[1]) + '</button>'; }).join('') + '</div>' +
+      '<div class="addrow"><span class="note">보는 방식:</span><button data-compact="1"' + (adminCompact ? ' class="on"' : '') + '>간단히 (썸네일 · 제목 · 분류)</button><button data-compact="0"' + (adminCompact ? '' : ' class="on"') + '>자세히 (모든 설정)</button></div><div id="items">';
+    state.items.forEach(function (it, i) { var k = catKey(it); if (!adminFilter || (adminFilter === 'etc' ? k === '' : k === adminFilter)) h += adminCompact ? itemRow(it, i) : itemCard(it, i); });
     h += '</div><p class="note">지금 시간대 재생 항목 — 보드(세로): ' + eligible('board').length + '개 · TV(가로): ' + eligible('tv').length + '개</p>';
 
     h += '<h2>화면 설정</h2>' +
@@ -1444,6 +1548,8 @@
       if (!ck) pcs = []; else if (pcs.indexOf(ck) >= 0) pcs = pcs.filter(function (x) { return x !== ck; }); else pcs = pcs.concat([ck]);
       state.settings.playCats = pcs; renderAdmin(); dirty(); return;
     }
+    if (t.dataset.compact) { adminCompact = t.dataset.compact === '1'; renderAdmin(); return; }
+    if (t.hasAttribute('data-catsort')) { adminFilter = catCount('none') ? 'none' : ''; adminCompact = true; renderAdmin(); var il = document.getElementById('items'); if (il && il.scrollIntoView) il.scrollIntoView(); return; }
     if (cb && cb.hasAttribute('data-catview')) { adminFilter = cb.getAttribute('data-catview'); renderAdmin(); return; }
     if (t.hasAttribute('data-catadd')) { catsOpen = true; state.settings.cats.push({ id: 'c' + uid(), name: '새 분류' }); renderAdmin(); dirty(); return; }
     if (t.dataset.catdel) {
@@ -1485,6 +1591,7 @@
       });
       return;
     }
+    if (t.hasAttribute('data-tntfind')) { var fc = t.closest('.card'); tntFill(state.items[+fc.dataset.i], fc); return; }
     if (t.hasAttribute('data-tntmove')) {
       var mi = state.items[+t.closest('.card').dataset.i], mls = String(mi.src || '').split('\n');
       var tl = mls.filter(isTnt), rest = mls.filter(function (x) { return x.trim() && !isTnt(x); });
@@ -1564,6 +1671,7 @@
   adminEl.addEventListener('change', function (e) {
     var t = e.target;
     if (t.dataset.set && t.type === 'checkbox') { state.settings[t.dataset.set] = t.checked; dirty(); return; }
+    if (t.dataset.yt !== undefined && t.dataset.yt !== '') { var ycc = t.closest('.card'); if (ycc) tntFill(state.items[+ycc.dataset.i], ycc); }
     if (t.dataset.f === 'src' && isTnt(t.value)) {   // 동영상 항목에 The Neighbor TV 공유 주소를 넣으면 영상 파일 주소로 바꿔 준다
       var vit = state.items[+t.closest('.card').dataset.i], vorig = t.value.trim();
       if (vit && vit.type === 'video') {
