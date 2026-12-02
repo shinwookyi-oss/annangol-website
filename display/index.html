@@ -196,6 +196,14 @@
   #admin button.primary { background:var(--red); color:#fff; border-color:var(--red); font-weight:700; }
   #admin button.danger { color:#b3261e; }
   #admin button.on { background:#1b1815; color:#fff; border-color:#1b1815; }
+  .catbar { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 6px; }
+  .catbar button { font-size:16px; padding:12px 16px; border-radius:999px; }
+  .catbar button small { font-size:12px; opacity:.7; margin-left:6px; }
+  .catnow { font-size:15px; font-weight:700; margin:6px 0 4px; }
+  .catedit { display:flex; gap:8px; align-items:center; margin:6px 0; }
+  .catedit input { flex:1; max-width:360px; }
+  .yttl { font-size:13px; color:#6b6359; margin:2px 0 8px; line-height:1.45; }
+  .yttl b { color:#1b1815; font-weight:700; }
   .addrow { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 14px; align-items:center; }
   .card { background:#fff; border:1px solid #d9d2c6; border-radius:12px; padding:14px; margin-bottom:10px; }
   .card.off { opacity:.55; }
@@ -332,7 +340,10 @@
   /* ---------- 상태 ---------- */
   function defaults() {
     return {
-      settings: { sound: true, shuffle: false, showBar: true, barText: 'Open 7 AM – 10 PM Daily · (703) 914-4600' },
+      settings: { sound: true, shuffle: false, showBar: true, barText: 'Open 7 AM – 10 PM Daily · (703) 914-4600' ,
+        // 영상 분류 (손님층 · 취향): 관리자에서 이름을 고치거나 늘릴 수 있다. playCats가 비어 있으면 전체 재생
+        cats: [{ id: 'young', name: '젊은 취향 (K-pop · 최신곡)' }, { id: 'retro', name: '7080 · 추억의 노래' }, { id: 'ballad', name: '발라드 · 잔잔한 음악' },
+               { id: 'trot', name: '트로트' }, { id: 'pop', name: '팝송 · 해외 음악' }], playCats: [] },
       menu: { price: '$12.99', special: '', specialLabel: '특가', specialUntil: '', note: '매일 아침 7–10 AM', tagline: '한국인의 힘은 든든한 아침 짬밥에서',
         evText: '11월 16일 – 30일 · 매일 선착순 10명 K-짬밥 아침 무료', evTextEn: 'Nov 16 – 30 · Free K-JjamBab breakfast for the first 10 guests daily', evTitle: 'K-짬밥 아침 무료 체험', evTitleEn: 'Free K-JjamBab breakfast trial', evBody: '11월 16일 – 30일, 매일 아침 7:00에 5명, 8:30에 5명. K-짬밥을 처음 드시는 분, 매장 식사, 1인 1회. 식사 후 설문을 작성하시면 다음 방문 $2 할인권을 드립니다.', evBodyEn: 'Nov 16 – 30. Every morning, 5 guests at 7:00 AM and 5 guests at 8:30 AM. First-time guests, dine-in, once per person. Fill out a short survey after your meal and get $2 off your next visit.', evStart: '2026-11-15', evEnd: '2026-11-30' },
       schedule: {},
@@ -361,6 +372,8 @@
     if (!Array.isArray(d.menu.offers)) d.menu.offers = [];
     d.items = s.items.filter(function (i) { return i && TYPE_NAME[i.type]; });
     d.items.forEach(function (i) { if (!i.id) i.id = uid(); if (!i.screens) i.screens = 'all'; });
+    if (!Array.isArray(d.settings.cats)) d.settings.cats = defaults().settings.cats;
+    if (!Array.isArray(d.settings.playCats)) d.settings.playCats = [];
     return d;
   }
 
@@ -493,10 +506,21 @@
     if (item.type === 'menu' && item.view === 'phbox') return latestPh('box').list.length > 0;
     return true;
   }
+  // 영상 분류: 유튜브 · 동영상 항목에만 적용한다. 분류를 고른 항목은 그 분류, 분류를 안 고른 사이사이 음악은 'none'(분류 안 됨),
+  // 그 밖의 항목(메뉴 · 포스터 · 분류 없는 홍보 영상)은 ''로, 어떤 분류를 틀든 항상 나온다
+  function catKey(i) {
+    if (i.type !== 'youtube' && i.type !== 'video') return '';
+    if (i.cat && state.settings.cats.some(function (c) { return c.id === i.cat; })) return i.cat;
+    return (parseInt(i.every, 10) || 0) > 0 ? 'none' : '';
+  }
+  function catOk(i) {
+    var pc = state.settings.playCats || [], k = catKey(i);
+    return !pc.length || k === '' || pc.indexOf(k) >= 0;
+  }
   function eligible(kind) {
     var now = new Date();
     return state.items.filter(function (i) {
-      return playable(i) && inWindow(i, now) && (i.screens === 'all' || !i.screens || i.screens === kind);
+      return playable(i) && catOk(i) && inWindow(i, now) && (i.screens === 'all' || !i.screens || i.screens === kind);
     });
   }
 
@@ -1033,6 +1057,39 @@
   }
 
   function opt(v, label, cur) { return '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + label + '</option>'; }
+  /* ---------- 영상 분류 (관리자) ---------- */
+  var catsOpen = false, adminFilter = '';   // 재생 목록에서 볼 분류: '' 전체, 'none' 분류 안 된 음악, 'etc' 영상이 아닌 항목, 그 밖에는 분류 id
+  function catCount(k) { return state.items.filter(function (i) { return catKey(i) === k; }).length; }
+  function catName(k) { if (k === 'none') return '분류 안 된 음악'; var c = state.settings.cats.filter(function (x) { return x.id === k; })[0]; return c ? c.name : k; }
+  function catsHtml() {
+    var s = state.settings, pc = s.playCats || [], h = '<div class="catbar"><button data-catplay=""' + (!pc.length ? ' class="on"' : '') + '>전체 재생</button>';
+    s.cats.forEach(function (c) { h += '<button data-catplay="' + esc(c.id) + '"' + (pc.indexOf(c.id) >= 0 ? ' class="on"' : '') + '>' + esc(c.name) + '<small>' + catCount(c.id) + '개</small></button>'; });
+    var nn = catCount('none');
+    if (nn) h += '<button data-catplay="none"' + (pc.indexOf('none') >= 0 ? ' class="on"' : '') + '>분류 안 된 음악<small>' + nn + '개</small></button>';
+    h += '</div><div class="catnow">지금 재생: ' + (pc.length ? esc(pc.map(catName).join(' + ')) + ' <span class="note">(메뉴 · 포스터 · 홍보 영상은 항상 함께 나옵니다)</span>' : '전체') + '</div>';
+    if (pc.length && !pc.some(function (k) { return catCount(k) > 0; })) h += '<div class="warn">고른 분류에 들어 있는 영상이 없습니다. 아래 재생 목록에서 영상마다 분류를 정해 주세요.</div>';
+    h += '<details style="margin-top:8px"' + (catsOpen ? ' open' : '') + '><summary class="note" style="cursor:pointer">분류 이름 고치기 · 추가 · 삭제</summary>';
+    s.cats.forEach(function (c, n) { h += '<div class="catedit"><input type="text" data-catname="' + n + '" value="' + esc(c.name) + '"><button class="danger" data-catdel="' + n + '">삭제</button></div>'; });
+    return h + '<button data-catadd>+ 분류 추가</button></details>';
+  }
+  // 유튜브 영상 제목: 분류할 때 어떤 영상인지 알 수 있게 서버에서 받아 와 카드에 보여준다
+  var ytTitles = {}, ytAsked = {};
+  try { ytTitles = JSON.parse(localStorage.getItem('annangol-yt-titles')) || {}; } catch (e) { ytTitles = {}; }
+  function ytTitleLine(id) { var t = ytTitles[id]; return t && t.t ? '<b>' + esc(t.t) + '</b>' + (t.a ? ' — ' + esc(t.a) : '') : (t ? '<i>제목을 가져오지 못했습니다 (비공개이거나 삭제된 영상일 수 있습니다)</i>' : '제목을 불러오는 중…'); }
+  function loadYtTitles() {
+    var need = [];
+    state.items.forEach(function (i) { if (i.type === 'youtube') ytParse(i.src).videos.forEach(function (id) { if (!ytTitles[id] && !ytAsked[id] && need.indexOf(id) < 0) need.push(id); }); });
+    if (!need.length) return;
+    var batch = need.slice(0, 10); batch.forEach(function (id) { ytAsked[id] = 1; });
+    postJson('yt_titles', { ids: batch }).then(function (r) {
+      if (!r.ok || !r.data.titles) return;
+      for (var id in r.data.titles) { ytTitles[id] = r.data.titles[id];
+        Array.prototype.forEach.call(adminEl.querySelectorAll('[data-yttitle="' + id + '"]'), function (el) { el.innerHTML = ytTitleLine(id); }); }
+      var keep = {}; for (var k in ytTitles) if (ytTitles[k].t) keep[k] = ytTitles[k];
+      try { localStorage.setItem('annangol-yt-titles', JSON.stringify(keep)); } catch (e) {}
+      loadYtTitles();
+    }).catch(function () {});
+  }
   function itemCard(it, i) {
     var h = '<div class="card' + (it.on ? '' : ' off') + '" data-i="' + i + '"><div class="head">' +
       '<span class="badge ' + it.type + '">' + TYPE_NAME[it.type] + '</span><b>' + (i + 1) + '. ' + esc(it.label || '') + '</b><span class="sp"></span>' +
@@ -1041,7 +1098,14 @@
     h += '<label class="c4">이름 (목록 표시용)<input type="text" data-f="label" value="' + esc(it.label) + '"></label>';
     h += '<label class="c2">나올 화면<select data-f="screens">' + opt('all', '모든 화면', it.screens) + opt('board', '보드만 (세로)', it.screens) + opt('tv', 'TV만 (가로)', it.screens) + '</select></label>';
     h += '<label class="c2">종료일 (지나면 자동으로 안 나옴)<input type="date" data-f="until" value="' + esc(it.until || '') + '"></label>';
+    if (it.type === 'youtube' || it.type === 'video') {
+      var music = (parseInt(it.every, 10) || 0) > 0;
+      h += '<label class="c4">분류 (손님층 · 취향)<select data-f="cat">' + opt('', music ? '분류 안 됨' : '분류 없음 · 항상 재생', it.cat || '') +
+        state.settings.cats.map(function (c) { return opt(c.id, esc(c.name), it.cat || ''); }).join('') + '</select></label>';
+    }
     if (it.type === 'youtube') {
+      var yv = ytParse(it.src).videos;
+      if (yv.length) h += '<div class="c12 yttl">' + yv.slice(0, 6).map(function (id) { return '<div data-yttitle="' + id + '">' + ytTitleLine(id) + '</div>'; }).join('') + '</div>';
       var lines = String(it.src || '').split('\n');
       h += '<div class="c6"><div class="note" style="margin-bottom:4px">유튜브 주소 (영상 또는 재생목록)</div>';
       lines.forEach(function (ln, n) {
@@ -1293,6 +1357,8 @@
     var h = '<div class="wrap"><h1>아난골 디스플레이 관리자</h1>' +
       '<p class="help">여기서 바꾼 내용은 자동 저장되고, 매장의 보드와 TV에 1분 안에 반영됩니다. 위에서 아래 순서대로 반복 재생됩니다.</p>';
 
+    h += '<h2>지금 틀 영상 분류</h2><p class="help">손님층에 맞춰 틀 음악 · 영상 분류를 고르세요. 여러 개를 함께 고를 수 있고, 바꾸면 매장의 보드와 TV에 1분 안에 반영됩니다. 메뉴 · 포스터 · 사진은 어떤 분류를 고르든 그대로 나옵니다.</p><div id="cats">' + catsHtml() + '</div>';
+
     h += '<h2>손님 제안함 · 원해요</h2><p class="help">웹사이트에서 손님이 보낸 메뉴 요청과 의견, 그리고 주간 메뉴에서 누른 "원해요" 수입니다. 여기에서만 보이고 사이트에는 공개되지 않습니다.</p><div id="fb">' + fbHtml() + '</div>';
 
     h += '<h2>K-JjamBab 주간 스케줄</h2><p class="help">날짜별로 메뉴를 넣어 두면 "짬밥 메뉴" 항목이 오늘의 메뉴와 주간 메뉴표를 자동으로 보여줍니다.</p><div id="sched">' + schedHtml() + '</div>' +
@@ -1322,8 +1388,10 @@
 
     h += '<h2>재생 목록</h2><div class="addrow">' +
       '<button data-add="youtube">+ 유튜브 (영상 · 재생목록)</button><button data-add="music">+ 사이사이 음악 영상 (유튜브)</button><button data-add="image">+ 이미지 · 포스터</button>' +
-      '<button data-add="video">+ 동영상 파일 · The Neighbor TV</button><button data-add="menu">+ 짬밥 메뉴</button><button data-add="text">+ 안내 문구</button></div><div id="items">';
-    state.items.forEach(function (it, i) { h += itemCard(it, i); });
+      '<button data-add="video">+ 동영상 파일 · The Neighbor TV</button><button data-add="menu">+ 짬밥 메뉴</button><button data-add="text">+ 안내 문구</button></div>';
+    var fl = [['', '전체 ' + state.items.length]].concat(state.settings.cats.map(function (c) { return [c.id, c.name + ' ' + catCount(c.id)]; }), [['none', '분류 안 된 음악 ' + catCount('none')], ['etc', '메뉴 · 포스터 · 기타 ' + catCount('')]]);
+    h += '<div class="addrow"><span class="note">목록에서 보기:</span>' + fl.map(function (f) { return '<button data-catview="' + esc(f[0]) + '"' + (adminFilter === f[0] ? ' class="on"' : '') + '>' + esc(f[1]) + '</button>'; }).join('') + '</div><div id="items">';
+    state.items.forEach(function (it, i) { var k = catKey(it); if (!adminFilter || (adminFilter === 'etc' ? k === '' : k === adminFilter)) h += itemCard(it, i); });
     h += '</div><p class="note">지금 시간대 재생 항목 — 보드(세로): ' + eligible('board').length + '개 · TV(가로): ' + eligible('tv').length + '개</p>';
 
     h += '<h2>화면 설정</h2>' +
@@ -1336,6 +1404,7 @@
     var top = adminEl.scrollTop;
     adminEl.innerHTML = h;
     adminEl.scrollTop = top;
+    loadYtTitles();
   }
 
   function newItem(type) {
@@ -1368,7 +1437,22 @@
       else if (t.dataset.oact === 'del') { if (!t.dataset.sure) { t.dataset.sure = '1'; t.textContent = '한 번 더 누르면 삭제'; return; } ol.splice(oi, 1); }
       document.getElementById('offers').innerHTML = offersHtml(); dirty(); return;
     }
-    if (t.dataset.add) { state.items.push(newItem(t.dataset.add)); renderAdmin(); dirty(); return; }
+    if (t.dataset.add) { adminFilter = ''; state.items.push(newItem(t.dataset.add)); renderAdmin(); dirty(); return; }
+    var cb = t.closest ? t.closest('[data-catplay],[data-catview]') : null;
+    if (cb && cb.hasAttribute('data-catplay')) {
+      var ck = cb.getAttribute('data-catplay'), pcs = state.settings.playCats || [];
+      if (!ck) pcs = []; else if (pcs.indexOf(ck) >= 0) pcs = pcs.filter(function (x) { return x !== ck; }); else pcs = pcs.concat([ck]);
+      state.settings.playCats = pcs; renderAdmin(); dirty(); return;
+    }
+    if (cb && cb.hasAttribute('data-catview')) { adminFilter = cb.getAttribute('data-catview'); renderAdmin(); return; }
+    if (t.hasAttribute('data-catadd')) { catsOpen = true; state.settings.cats.push({ id: 'c' + uid(), name: '새 분류' }); renderAdmin(); dirty(); return; }
+    if (t.dataset.catdel) {
+      if (!t.dataset.sure) { t.dataset.sure = '1'; t.textContent = '한 번 더 누르면 삭제'; return; }
+      catsOpen = true;
+      var gone = state.settings.cats.splice(+t.dataset.catdel, 1)[0];
+      if (gone) { state.items.forEach(function (i) { if (i.cat === gone.id) delete i.cat; }); state.settings.playCats = (state.settings.playCats || []).filter(function (x) { return x !== gone.id; }); if (adminFilter === gone.id) adminFilter = ''; }
+      renderAdmin(); dirty(); return;
+    }
     if (t.hasAttribute('data-yttest')) {
       var tc = t.closest('.card'), tm = tc.querySelector('[data-ytmsg]'), tb = tc.querySelector('[data-ytbox]');
       var ty = ytParse(state.items[+tc.dataset.i].src), say = function (cls, txt) { tm.className = cls; tm.textContent = txt; };
@@ -1456,6 +1540,7 @@
 
   adminEl.addEventListener('input', function (e) {
     var t = e.target;
+    if (t.dataset.catname) { var cc = state.settings.cats[+t.dataset.catname]; if (cc) cc.name = t.value; dirty(); return; }
     if (t.dataset.yt) {
       var yc = t.closest('.card'), yit = state.items[+yc.dataset.i], yl = String(yit.src || '').split('\n');
       yl[+t.dataset.yt] = t.value.trim(); yit.src = yl.join('\n');

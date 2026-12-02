@@ -593,6 +593,35 @@ try {
     }
 
     // ---------------- Daily photos ----------------
+    if ($a === 'yt_titles') {                              // admin: titles of YouTube videos, so they can be sorted into categories
+        need_post(); need_auth();
+        $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+        $ids = array_values(array_unique(array_filter((array)($in['ids'] ?? []), function ($v) { return is_string($v) && preg_match('~^[\w-]{11}$~', $v); })));
+        $file = display_dir() . '/yt-titles.json';
+        $cache = json_read($file); $res = []; $asked = 0; $changed = false;
+        foreach (array_slice($ids, 0, 40) as $id) {
+            if (isset($cache[$id])) { $res[$id] = $cache[$id]; continue; }
+            if ($asked >= 10) continue;                    // the rest comes with the next request
+            $asked++;
+            $url = 'https://www.youtube.com/oembed?format=json&url=' . rawurlencode('https://www.youtube.com/watch?v=' . $id);
+            $raw = false;
+            if (function_exists('curl_init')) {
+                $ch = curl_init($url);
+                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 5, CURLOPT_CONNECTTIMEOUT => 3]);
+                $raw = curl_exec($ch); curl_close($ch);
+            } else {
+                $raw = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 5, 'ignore_errors' => true]]));
+            }
+            $j = is_string($raw) ? json_decode($raw, true) : null;
+            if (is_array($j) && !empty($j['title'])) {
+                $cache[$id] = ['t' => clip($j['title'], 120), 'a' => clip($j['author_name'] ?? '', 60)];
+                $res[$id] = $cache[$id]; $changed = true;
+            } else { $res[$id] = ['t' => '', 'a' => '']; }   // private, removed or unreachable: not kept, asked again another day
+        }
+        if ($changed) @file_put_contents($file, json_encode($cache, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
+        out(['titles' => $res]);
+    }
+
     if ($a === 'tnt') {                                    // admin: The Neighbor TV share link -> its video file address
         need_post(); need_auth();
         $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
