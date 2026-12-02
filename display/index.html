@@ -217,6 +217,12 @@
   .catbar button { font-size:16px; padding:12px 16px; border-radius:999px; }
   .catbar button small { font-size:12px; opacity:.7; margin-left:6px; }
   .catnow { font-size:15px; font-weight:700; margin:6px 0 4px; }
+  .csrow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 0; border-top:1px solid #e6dfd3; }
+  #admin .csrow input[type=time] { width:150px; flex:0 0 auto; }
+  #admin .csrow select { width:160px; flex:0 0 auto; }
+  #admin .catedit input { width:auto; }
+  .cschips { display:flex; flex-wrap:wrap; gap:6px; flex:1 1 320px; }
+  .cschips button { font-size:14px; padding:7px 12px; border-radius:999px; }
   .catedit { display:flex; gap:8px; align-items:center; margin:6px 0; }
   .catedit input { flex:1; max-width:360px; }
   .yttl { font-size:13px; color:#6b6359; margin:2px 0 8px; line-height:1.45; }
@@ -403,6 +409,7 @@
     d.items.forEach(function (i) { if (!i.id) i.id = uid(); if (!i.screens) i.screens = 'all'; });
     if (!Array.isArray(d.settings.cats)) d.settings.cats = defaults().settings.cats;
     if (!Array.isArray(d.settings.playCats)) d.settings.playCats = [];
+    if (!Array.isArray(d.settings.catSched)) d.settings.catSched = [];
     return d;
   }
 
@@ -542,8 +549,31 @@
     if (i.cat && state.settings.cats.some(function (c) { return c.id === i.cat; })) return i.cat;
     return (parseInt(i.every, 10) || 0) > 0 ? 'none' : '';
   }
+  // 시간대별 자동 분류: catSched = [{from, to, days('all'|'wd'|'we'), cats[]}], catAuto가 켜져 있을 때만 쓴다.
+  // 직접 고른 분류(playCats)는 고른 순간의 시간대 표시(playKey)가 지금과 같을 동안만 유지되고, 시간대가 바뀌면 자동으로 돌아간다
+  function schedOn() { var s = state.settings; return !!s.catAuto && Array.isArray(s.catSched) && s.catSched.length > 0; }
+  function hmOf(d) { return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function slotNow(d) {
+    var sc = state.settings.catSched || [], hm = hmOf(d), we = d.getDay() === 0 || d.getDay() === 6;
+    for (var n = 0; n < sc.length; n++) {
+      var r = sc[n]; if (!r || !r.from || !r.to) continue;
+      if ((r.days === 'wd' && we) || (r.days === 'we' && !we)) continue;
+      if (r.from <= r.to ? (hm >= r.from && hm < r.to) : (hm >= r.from || hm < r.to)) return n;
+    }
+    return -1;
+  }
+  function periodKey(d) {
+    var k = slotNow(d); if (k >= 0) return 's' + k + '@' + ymd(d);
+    var hm = hmOf(d), n = 0; (state.settings.catSched || []).forEach(function (r) { if (r && r.from && r.to && r.from <= r.to && r.to <= hm) n++; });
+    return 'g' + n + '@' + ymd(d);
+  }
+  function manualNow() { var s = state.settings; return schedOn() && !!s.playKey && s.playKey === periodKey(new Date()); }
+  function effCats() {
+    var s = state.settings; if (!schedOn() || manualNow()) return s.playCats || [];
+    var k = slotNow(new Date()); return k >= 0 ? (s.catSched[k].cats || []) : [];
+  }
   function catOk(i) {
-    var pc = state.settings.playCats || [], k = catKey(i);
+    var pc = effCats(), k = catKey(i);
     return !pc.length || k === '' || pc.indexOf(k) >= 0;
   }
   function eligible(kind) {
@@ -594,11 +624,12 @@
       var pw = document.getElementById('cpPw'); if (pw) { try { pw.focus(); } catch (e) {} }
       return;
     }
-    var pc = state.settings.playCats || [], nn = catCount('none');
-    h = '<div class="cp-grid"><button class="cpb' + (!pc.length ? ' on' : '') + '" data-cp="">전체 재생<small>All</small></button>';
+    var pc = effCats(), nn = catCount('none');
+    h = '<div class="cp-grid">' + (schedOn() ? '<button class="cpb' + (manualNow() ? '' : ' on') + '" data-cp="__auto">시간대 자동<small>Auto</small></button>' : '') + '<button class="cpb' + (!pc.length ? ' on' : '') + '" data-cp="">전체 재생<small>All</small></button>';
     state.settings.cats.forEach(function (c) { h += '<button class="cpb' + (pc.indexOf(c.id) >= 0 ? ' on' : '') + '" data-cp="' + esc(c.id) + '">' + esc(c.name) + '<small>' + catCount(c.id) + '</small></button>'; });
     if (nn) h += '<button class="cpb' + (pc.indexOf('none') >= 0 ? ' on' : '') + '" data-cp="none">분류 안 된 음악<small>' + nn + '</small></button>';
-    h += '</div><div class="cp-now">지금 재생: ' + (pc.length ? esc(pc.map(catName).join(' + ')) : '전체') + '</div>' +
+    h += '</div><div class="cp-now">지금 재생: ' + (pc.length ? esc(pc.map(catName).join(' + ')) : '전체') +
+      (schedOn() ? (manualNow() ? ' (직접 고름 · 이 시간대가 끝나면 자동으로 돌아갑니다)' : ' (시간대 자동)') : '') + '</div>' +
       (msg ? '<p class="cp-warn">' + msg + '</p>' : '') +
       '<p class="cp-tip">여러 분류를 함께 고를 수 있습니다. 메뉴 · 포스터 · 사진은 항상 나옵니다. 고른 분류는 모든 화면에 적용됩니다.<br>You can pick more than one. Applies to every screen.</p>' +
       '<button class="cpb" data-cpclose>닫기 · Close</button>';
@@ -612,10 +643,11 @@
     if (!t) { if (e.target === catPanel) cpClose(); return; }
     if (t.hasAttribute('data-cpclose')) { cpClose(); return; }
     if (!t.hasAttribute('data-cp')) return;
-    var k = t.getAttribute('data-cp'), pcs = state.settings.playCats || [];
-    if (!k) pcs = []; else if (pcs.indexOf(k) >= 0) pcs = pcs.filter(function (x) { return x !== k; }); else pcs = pcs.concat([k]);
-    state.settings.playCats = pcs; cpChanged = true; cpRender('');
-    postJson('cats_set', { token: devTok(), playCats: pcs }).then(function (r) {
+    var k = t.getAttribute('data-cp'), pcs = effCats().slice(), pkey = schedOn() ? periodKey(new Date()) : '';
+    if (k === '__auto') { pcs = []; pkey = ''; }
+    else if (!k) pcs = []; else if (pcs.indexOf(k) >= 0) pcs = pcs.filter(function (x) { return x !== k; }); else pcs = pcs.concat([k]);
+    state.settings.playCats = pcs; state.settings.playKey = pkey; cpChanged = true; cpRender('');
+    postJson('cats_set', { token: devTok(), playCats: pcs, playKey: pkey }).then(function (r) {
       if (r.status === 401) { try { localStorage.removeItem(DEVTOK_KEY); } catch (x) {} if (cpIsOpen()) cpRender('이 화면의 등록이 풀렸습니다. 암호를 다시 넣어 주세요.'); return; }
       if (!r.ok) { if (cpIsOpen()) cpRender('저장하지 못했습니다. 잠시 후 다시 눌러 주세요.'); return; }
       version = r.data.version;
@@ -1196,18 +1228,34 @@
 
   function opt(v, label, cur) { return '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + label + '</option>'; }
   /* ---------- 영상 분류 (관리자) ---------- */
-  var catsOpen = false, adminFilter = '', adminCompact = false;   // 재생 목록에서 볼 분류: '' 전체, 'none' 분류 안 된 음악, 'etc' 영상이 아닌 항목, 그 밖에는 분류 id
+  var catsOpen = false, schedOpen = false, adminFilter = '', adminCompact = false;   // 재생 목록에서 볼 분류: '' 전체, 'none' 분류 안 된 음악, 'etc' 영상이 아닌 항목, 그 밖에는 분류 id
   function catCount(k) { return state.items.filter(function (i) { return catKey(i) === k; }).length; }
   function catName(k) { if (k === 'none') return '분류 안 된 음악'; var c = state.settings.cats.filter(function (x) { return x.id === k; })[0]; return c ? c.name : k; }
   function catsHtml() {
-    var s = state.settings, pc = s.playCats || [], h = '<div class="catbar"><button data-catplay=""' + (!pc.length ? ' class="on"' : '') + '>전체 재생</button>';
+    var s = state.settings, pc = effCats(), so = schedOn(), man = manualNow(), sk = so ? slotNow(new Date()) : -1;
+    var h = '<div class="catbar">' + (so ? '<button data-catplay="__auto"' + (man ? '' : ' class="on"') + '>시간대 자동</button>' : '') + '<button data-catplay=""' + (!pc.length && (!so || man) ? ' class="on"' : '') + '>전체 재생</button>';
     s.cats.forEach(function (c) { h += '<button data-catplay="' + esc(c.id) + '"' + (pc.indexOf(c.id) >= 0 ? ' class="on"' : '') + '>' + esc(c.name) + '<small>' + catCount(c.id) + '개</small></button>'; });
     var nn = catCount('none');
     if (nn) h += '<button data-catplay="none"' + (pc.indexOf('none') >= 0 ? ' class="on"' : '') + '>분류 안 된 음악<small>' + nn + '개</small></button>';
-    h += '</div><div class="catnow">지금 재생: ' + (pc.length ? esc(pc.map(catName).join(' + ')) + ' <span class="note">(메뉴 · 포스터 · 홍보 영상은 항상 함께 나옵니다)</span>' : '전체') + '</div>';
+    h += '</div><div class="catnow">지금 재생: ' + (pc.length ? esc(pc.map(catName).join(' + ')) : '전체') +
+      (so ? (man ? ' <span class="note">(직접 고름 · 이 시간대가 끝나면 시간대 설정으로 돌아갑니다)</span>' : ' <span class="note">(시간대 자동' + (sk >= 0 ? ' · ' + esc(s.catSched[sk].from) + '–' + esc(s.catSched[sk].to) : ' · 지금은 설정된 시간대가 없어 전체 재생') + ')</span>') : (pc.length ? ' <span class="note">(메뉴 · 포스터 · 홍보 영상은 항상 함께 나옵니다)</span>' : '')) + '</div>';
     if (pc.length && !pc.some(function (k) { return catCount(k) > 0; })) h += '<div class="warn">고른 분류에 들어 있는 영상이 없습니다. 아래 재생 목록에서 영상마다 분류를 정해 주세요.</div>';
     h += '<div class="addrow" style="margin-top:10px"><button data-catsort>영상 분류하기 (썸네일 · 제목을 보면서)</button>' +
-      '<button data-catedit' + (catsOpen ? ' class="on"' : '') + '>분류 고치기 · 추가 · 삭제</button></div>';
+      '<button data-catedit' + (catsOpen ? ' class="on"' : '') + '>분류 고치기 · 추가 · 삭제</button>' +
+      '<button data-schededit' + (schedOpen ? ' class="on"' : '') + '>시간대별 자동 설정' + (so ? ' (켜짐)' : '') + '</button></div>';
+    if (schedOpen) {
+      h += '<div class="card"><b>시간대별 자동 분류</b><p class="note" style="margin:4px 0 8px">시간대마다 틀 분류를 정해 두면 그 시간에 자동으로 바뀝니다. 설정이 없는 시간에는 전체가 나옵니다. ' +
+        '화면이나 위 버튼으로 직접 고르면 그 시간대가 끝날 때까지만 유지되고, 다음 시간대부터 다시 자동으로 돌아갑니다. 시간대가 겹치면 위에 있는 줄이 우선입니다.</p>' +
+        '<label class="chk"><input type="checkbox" data-set="catAuto"' + (s.catAuto ? ' checked' : '') + '> 시간대별 자동 분류 사용</label>';
+      (s.catSched || []).forEach(function (r, n) {
+        h += '<div class="csrow" data-cs="' + n + '"><input type="time" data-csf="from" value="' + esc(r.from || '') + '"><span>~</span><input type="time" data-csf="to" value="' + esc(r.to || '') + '">' +
+          '<select data-csf="days">' + opt('all', '매일', r.days || 'all') + opt('wd', '평일 (월–금)', r.days || 'all') + opt('we', '주말 (토 · 일)', r.days || 'all') + '</select>' +
+          '<div class="cschips">' + s.cats.map(function (c) { return '<button data-cscat="' + esc(c.id) + '"' + ((r.cats || []).indexOf(c.id) >= 0 ? ' class="on"' : '') + '>' + esc(c.name) + '</button>'; }).join('') +
+          '<button data-cscat="none"' + ((r.cats || []).indexOf('none') >= 0 ? ' class="on"' : '') + '>분류 안 된 음악</button></div>' +
+          '<button class="danger" data-csdel>삭제</button>' + (sk === n && so ? '<span class="note">← 지금</span>' : '') + '</div>';
+      });
+      h += '<div class="addrow" style="margin-bottom:0"><button data-csadd>+ 시간대 추가</button><button data-schededit>닫기</button></div></div>';
+    }
     if (!catsOpen) return h;
     h += '<div class="card"><b>분류 목록</b><p class="note" style="margin:4px 0 8px">이름을 고치면 바로 저장됩니다. 분류를 지우면 그 분류였던 영상은 "분류 안 됨"으로 돌아갑니다.</p>';
     s.cats.forEach(function (c, n) { h += '<div class="catedit"><input type="text" data-catname="' + n + '" value="' + esc(c.name) + '"><span class="note">' + catCount(c.id) + '개</span><button class="danger" data-catdel="' + n + '">삭제</button></div>'; });
@@ -1639,14 +1687,23 @@
     if (t.dataset.add) { adminFilter = ''; state.items.push(newItem(t.dataset.add)); renderAdmin(); dirty(); return; }
     var cb = t.closest ? t.closest('[data-catplay],[data-catview]') : null;
     if (cb && cb.hasAttribute('data-catplay')) {
-      var ck = cb.getAttribute('data-catplay'), pcs = state.settings.playCats || [];
-      if (!ck) pcs = []; else if (pcs.indexOf(ck) >= 0) pcs = pcs.filter(function (x) { return x !== ck; }); else pcs = pcs.concat([ck]);
-      state.settings.playCats = pcs; renderAdmin(); dirty(); return;
+      var ck = cb.getAttribute('data-catplay'), pcs = effCats().slice(), pk2 = schedOn() ? periodKey(new Date()) : '';
+      if (ck === '__auto') { pcs = []; pk2 = ''; }
+      else if (!ck) pcs = []; else if (pcs.indexOf(ck) >= 0) pcs = pcs.filter(function (x) { return x !== ck; }); else pcs = pcs.concat([ck]);
+      state.settings.playCats = pcs; state.settings.playKey = pk2; renderAdmin(); dirty(); return;
     }
     if (t.dataset.compact) { adminCompact = t.dataset.compact === '1'; renderAdmin(); return; }
     if (t.hasAttribute('data-catsort')) { adminFilter = catCount('none') ? 'none' : ''; adminCompact = true; renderAdmin(); var il = document.getElementById('items'); if (il && il.scrollIntoView) il.scrollIntoView(); return; }
     if (cb && cb.hasAttribute('data-catview')) { adminFilter = cb.getAttribute('data-catview'); renderAdmin(); return; }
     if (t.hasAttribute('data-catedit')) { catsOpen = !catsOpen; renderAdmin(); return; }
+    if (t.hasAttribute('data-schededit')) { schedOpen = !schedOpen; renderAdmin(); return; }
+    if (t.hasAttribute('data-csadd')) { state.settings.catSched.push({ from: '', to: '', days: 'all', cats: [] }); state.settings.catAuto = true; schedOpen = true; renderAdmin(); dirty(); return; }
+    if (t.hasAttribute('data-csdel')) { state.settings.catSched.splice(+t.closest('[data-cs]').dataset.cs, 1); state.settings.playKey = ''; renderAdmin(); dirty(); return; }
+    if (t.dataset.cscat) {
+      var cr = state.settings.catSched[+t.closest('[data-cs]').dataset.cs], cid = t.dataset.cscat;
+      cr.cats = (cr.cats || []).indexOf(cid) >= 0 ? cr.cats.filter(function (x) { return x !== cid; }) : (cr.cats || []).concat([cid]);
+      renderAdmin(); dirty(); return;
+    }
     if (t.hasAttribute('data-catadd')) {
       catsOpen = true; state.settings.cats.push({ id: 'c' + uid(), name: '새 분류' }); renderAdmin(); dirty();
       var ni = adminEl.querySelectorAll('[data-catname]'); if (ni.length) { var nl = ni[ni.length - 1]; try { nl.focus(); nl.select(); } catch (x) {} }
@@ -1748,6 +1805,7 @@
   adminEl.addEventListener('input', function (e) {
     var t = e.target;
     if (t.dataset.catname) { var cc = state.settings.cats[+t.dataset.catname]; if (cc) cc.name = t.value; dirty(); return; }
+    if (t.dataset.csf) { var sr = state.settings.catSched[+t.closest('[data-cs]').dataset.cs]; if (sr) { sr[t.dataset.csf] = t.value; state.settings.playKey = ''; } dirty(); return; }
     if (t.dataset.yt) {
       var yc = t.closest('.card'), yit = state.items[+yc.dataset.i], yl = String(yit.src || '').split('\n');
       yl[+t.dataset.yt] = t.value.trim(); yit.src = yl.join('\n');
@@ -1770,8 +1828,8 @@
 
   adminEl.addEventListener('change', function (e) {
     var t = e.target;
-    if (t.dataset.set && t.type === 'checkbox') { state.settings[t.dataset.set] = t.checked; dirty(); return; }
-    if (t.dataset.catname) { renderAdmin(); return; }
+    if (t.dataset.set && t.type === 'checkbox') { state.settings[t.dataset.set] = t.checked; dirty(); if (t.dataset.set === 'catAuto') { state.settings.playKey = ''; renderAdmin(); } return; }
+    if (t.dataset.catname || t.dataset.csf) { renderAdmin(); return; }
     if (t.dataset.yt !== undefined && t.dataset.yt !== '') { var ycc = t.closest('.card'); if (ycc) tntFill(state.items[+ycc.dataset.i], ycc); }
     if (t.dataset.f === 'src' && isTnt(t.value)) {   // 동영상 항목에 The Neighbor TV 공유 주소를 넣으면 영상 파일 주소로 바꿔 준다
       var vit = state.items[+t.closest('.card').dataset.i], vorig = t.value.trim();

@@ -583,6 +583,8 @@ try {
         if (!is_array($state) || !is_array($state['items'] ?? null)) out(['error' => 'no_state'], 409);
         if (!is_array($state['settings'] ?? null)) $state['settings'] = [];
         $state['settings']['playCats'] = $pc;
+        $pk = (string)($in['playKey'] ?? '');                 // which time slot the manual choice belongs to ('' = follow the schedule)
+        $state['settings']['playKey'] = preg_match('~^[\w@:-]{0,40}$~', $pk) ? $pk : '';
         $json = json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if (file_put_contents("$f.tmp", $json, LOCK_EX) === false || !rename("$f.tmp", $f)) out(['error' => 'write'], 500);
         clearstatcache();
