@@ -576,16 +576,16 @@
     var pc = effCats(), k = catKey(i);
     return !pc.length || k === '' || pc.indexOf(k) >= 0;
   }
-  function eligible(kind) {
+  function eligible(kind, anyCat) {
     var now = new Date();
     return state.items.filter(function (i) {
-      return playable(i) && catOk(i) && inWindow(i, now) && (i.screens === 'all' || !i.screens || i.screens === kind);
+      return playable(i) && (anyCat || catOk(i)) && inWindow(i, now) && (i.screens === 'all' || !i.screens || i.screens === kind);
     });
   }
 
   /* ---------- 재생 ---------- */
   var stage = document.getElementById('stage');
-  var token = 0, timer = null, currentId = null, running = false, bootedAt = Date.now(), plIndex = {}, sinceInter = 0, lastInter = null, lastNormal = false;
+  var token = 0, timer = null, currentId = null, running = false, bootedAt = Date.now(), plIndex = {}, sinceInter = 0, lastInter = null, lastNormal = false, interCount = 0;
   var resume = {}, bag = [];   // resume: 시간 제한으로 끊은 영상의 이어보기 위치, bag: 셔플 때 이번 바퀴에 남은 항목
   function shuffleArr(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function every(i) { return (i.type === 'youtube' || i.type === 'video') ? (parseInt(i.every, 10) || 0) : 0; }
@@ -694,6 +694,10 @@
     if (!all.length) { showIdle(); after(30000, my); return; }
     // "사이사이" 항목은 목록 순서에서 빼 두었다가, 일반 항목 N개가 지나갈 때마다 하나씩 끼워 넣는다
     var inters = all.filter(function (i) { return every(i) > 0; });
+    // 다른 분류 섞기: 분류를 골라 틀고 있을 때, 음악 N곡마다 한 번은 고르지 않은 분류의 음악을 튼다
+    var mixN = parseInt(state.settings.catMix, 10) || 0, others = [];
+    if (mixN > 1 && inters.length && effCats().length) others = eligible(screenKind(), true).filter(function (i) { return every(i) > 0 && !catOk(i); });
+    if (others.length && interCount % mixN === mixN - 1) inters = others;
     var list = all.filter(function (i) { return !(every(i) > 0); });
     var item = null;
     if (list.length) {
@@ -712,7 +716,7 @@
         if (sinceInter >= every(cand)) item = cand;
       }
     } else { list = inters; }
-    if (item) { sinceInter = 0; lastInter = item.id; lastNormal = false; }
+    if (item) { sinceInter = 0; lastInter = item.id; lastNormal = false; interCount++; }
     else {
       if (state.settings.shuffle && list.length > 1) {   // 셔플: 한 바퀴 안에서는 겹치지 않게 무작위 순서
         bag = bag.filter(function (id) { return list.some(function (i) { return i.id === id; }); });
@@ -1278,6 +1282,8 @@
     if (nn) h += '<button data-catplay="none"' + (pc.indexOf('none') >= 0 ? ' class="on"' : '') + '>분류 안 된 음악<small>' + nn + '개</small></button>';
     h += '</div><div class="catnow">지금 재생: ' + (pc.length ? esc(pc.map(catName).join(' + ')) : '전체') +
       (so ? (man ? ' <span class="note">(직접 고름 · 이 시간대가 끝나면 시간대 설정으로 돌아갑니다)</span>' : ' <span class="note">(시간대 자동' + (sk >= 0 ? ' · ' + esc(s.catSched[sk].from) + '–' + esc(s.catSched[sk].to) : ' · 지금은 설정된 시간대가 없어 전체 재생') + ')</span>') : (pc.length ? ' <span class="note">(메뉴 · 포스터 · 홍보 영상은 항상 함께 나옵니다)</span>' : '')) + '</div>';
+    h += '<label class="chk" style="margin:8px 0">다른 분류 음악도 가끔 섞기 <select data-set="catMix" style="width:auto">' + opt('', '안 함 (고른 분류만)', String(s.catMix || '')) +
+      opt('2', '번갈아 (2곡 중 1곡)', String(s.catMix || '')) + opt('3', '3곡 중 1곡', String(s.catMix || '')) + opt('4', '4곡 중 1곡', String(s.catMix || '')) + opt('5', '5곡 중 1곡', String(s.catMix || '')) + '</select></label>';
     if (pc.length && !pc.some(function (k) { return catCount(k) > 0; })) h += '<div class="warn">고른 분류에 들어 있는 영상이 없습니다. 아래 재생 목록에서 영상마다 분류를 정해 주세요.</div>';
     h += '<div class="addrow" style="margin-top:10px"><button data-catsort>영상 분류하기 (썸네일 · 제목을 보면서)</button>' +
       '<button data-catedit' + (catsOpen ? ' class="on"' : '') + '>분류 고치기 · 추가 · 삭제</button>' +
@@ -1874,6 +1880,7 @@
 
   adminEl.addEventListener('change', function (e) {
     var t = e.target;
+    if (t.dataset.set && t.tagName === 'SELECT') { state.settings[t.dataset.set] = t.value; dirty(); return; }
     if (t.dataset.set && t.type === 'checkbox') { state.settings[t.dataset.set] = t.checked; dirty(); if (t.dataset.set === 'catAuto') { state.settings.playKey = ''; renderAdmin(); } return; }
     if (t.dataset.catname || t.dataset.csf) { renderAdmin(); return; }
     if (t.dataset.yt !== undefined && t.dataset.yt !== '') { var ycc = t.closest('.card'); if (ycc) tntFill(state.items[+ycc.dataset.i], ycc); }
