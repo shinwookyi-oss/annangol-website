@@ -767,12 +767,24 @@
     });
     return has ? out : null;
   }
+  // 여러 영상이 든 항목에서 이번 차례에 틀 영상 고르기. 셔플일 때는 한 바퀴를 다 돌 때까지 같은 영상이 다시 나오지 않는다
+  var pickBag = {};
+  function pickIdx(id, n, shuf) {
+    if (!shuf || n < 2) return (plIndex[id] || 0) % n;
+    var b = pickBag[id];
+    if (!b || b.n !== n || !b.left.length) {
+      var last = b && b.n === n ? b.last : -1; b = pickBag[id] = { n: n, left: [], last: last };
+      for (var i = 0; i < n; i++) b.left.push(i);
+      shuffleArr(b.left); if (b.left[n - 1] === last) b.left.unshift(b.left.pop());
+    }
+    b.last = b.left.pop(); return b.last;
+  }
   var mixSeq = {}, chain = null;   // chain: 섞인 항목에서 틀 것이 더 남았을 때, 다음 항목으로 가기 전에 부르는 함수
   function show(item, my) {
     var mix = item.type === 'youtube' ? mixEntries(item) : null;
     if (mix) {
       var shufM = !!state.settings.shuffle, one = mix.length === 1 || item.plMode === 'one' || every(item) > 0, st = mixSeq[item.id], idx;
-      if (one) { idx = shufM && mix.length > 1 ? Math.floor(Math.random() * mix.length) : (plIndex[item.id] || 0) % mix.length; plIndex[item.id] = (idx + 1) % mix.length; }
+      if (one) { idx = pickIdx(item.id, mix.length, shufM); plIndex[item.id] = (idx + 1) % mix.length; }
       else {
         if (!st || st.n !== mix.length || st.pos >= mix.length) { st = mixSeq[item.id] = { n: mix.length, pos: 0, order: mix.map(function (_, n) { return n; }) }; if (shufM) shuffleArr(st.order); }
         idx = st.order[st.pos++];
@@ -832,9 +844,12 @@
       var oneEach = (isList || multi) && (item.plMode === 'one' || every(item) > 0);
       var shuf = !!state.settings.shuffle, vids = y.videos.slice();
       if (shuf && multi && !oneEach) shuffleArr(vids);
-      var vi = multi && oneEach ? (shuf ? Math.floor(Math.random() * vids.length) : (plIndex[item.id] || 0) % vids.length) : 0;
+      var vi = multi && oneEach ? pickIdx(item.id, vids.length, shuf) : 0;
+      // 한 영상씩 트는 항목은 이어 볼 위치를 영상마다 따로 기억한다 (긴 영상 하나가 그 항목을 독차지하지 않도록)
+      var rkey = multi && oneEach ? item.id + '|' + vids[vi] : item.id;
       // 시간 제한(분)이 있으면 그만큼만 틀고 넘어가며, 다음 차례에 끊긴 곳부터 이어서 튼다
-      var cut = (parseFloat(item.maxMin) || 0) * 60000, cutTimer = null, startAt = 0, rs = (!isList && cut) ? resume[item.id] : null;
+      var cut = (parseFloat(item.maxMin) || 0) * 60000, cutTimer = null, startAt = 0, rs = (!isList && cut) ? resume[rkey] : null;
+      if (rs && multi && oneEach) { startAt = Math.floor(rs.t || 0); rs = null; }
       if (rs) {
         var ri = vids.indexOf(rs.v);
         if (ri >= 0) { if (multi && !oneEach) { vids.splice(ri, 1); vids.unshift(rs.v); vi = 0; } else vi = ri; startAt = Math.floor(rs.t || 0); }
@@ -868,7 +883,7 @@
         function ended() {
           if (!armed) return;
           armed = false; lastT = 0;
-          delete resume[item.id];
+          delete resume[rkey];
           if (multi) { if (!multiNext()) next(); return; }
           if (!isList) { next(); return; }
           var s = listEnd();
@@ -906,7 +921,7 @@
               if (cut && !cutTimer) cutTimer = setTimeout(function () {
                 if (my !== token) return;
                 var t = 0; try { t = player.getCurrentTime(); } catch (x) {}
-                if (!isList) resume[item.id] = { v: vids[vi], t: t };
+                if (!isList) { resume[rkey] = { v: vids[vi], t: t }; if (multi && oneEach) plIndex[item.id] = (vi + 1) % vids.length; }
                 else if (oneEach) { var q = listEnd(); plIndex[item.id] = q.len ? (q.ix + 1) % q.len : 0; }
                 next();
               }, cut);
@@ -1229,7 +1244,31 @@
   function opt(v, label, cur) { return '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + label + '</option>'; }
   /* ---------- 영상 분류 (관리자) ---------- */
   var catsOpen = false, schedOpen = false, adminFilter = '', adminCompact = false;   // 재생 목록에서 볼 분류: '' 전체, 'none' 분류 안 된 음악, 'etc' 영상이 아닌 항목, 그 밖에는 분류 id
-  function catCount(k) { return state.items.filter(function (i) { return catKey(i) === k; }).length; }
+  function vidCount(i) {   // 항목 안의 영상 수 (재생목록은 1로 센다)
+    if (i.type !== 'youtube') return 1;
+    var y = ytParse(i.src), n = y.videos.length + (y.list ? 1 : 0);
+    if (i.tnt) String(i.src || '').split('\n').forEach(function (ln) { var t = i.tnt[ln.trim()]; if (t && t.src) n++; });
+    return n || 1;
+  }
+  function catCount(k) { var n = 0; state.items.forEach(function (i) { if (catKey(i) === k) n += (k === '' ? 1 : vidCount(i)); }); return n; }
+  // 같은 분류의 사이사이 음악 항목을 한 항목으로 합친다 (나올 화면 · 시간 · 간격이 같은 것끼리). 합쳐진 항목 수를 돌려준다
+  function mergeMusic() {
+    var groups = {}, grew = [], removed = 0;
+    state.items.slice().forEach(function (it) {
+      if (it.type !== 'youtube' || !it.on || !(every(it) > 0) || ytParse(it.src).list) return;
+      var key = [catKey(it), it.screens || 'all', it.from || '', it.to || '', it.until || '', every(it)].join('|'), g = groups[key];
+      if (!g) { groups[key] = it; return; }
+      var have = String(g.src || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+      String(it.src || '').split('\n').forEach(function (x) { x = x.trim(); if (x && have.indexOf(x) < 0) have.push(x); });
+      g.src = have.join('\n');
+      if (it.tnt) { g.tnt = g.tnt || {}; for (var k in it.tnt) g.tnt[k] = it.tnt[k]; }
+      var a = parseFloat(g.maxMin) || 0, b = parseFloat(it.maxMin) || 0; if (b && (!a || b < a)) g.maxMin = it.maxMin;
+      state.items.splice(state.items.indexOf(it), 1); removed++;
+      if (grew.indexOf(g) < 0) grew.push(g);
+    });
+    grew.forEach(function (g) { g.label = '음악 영상 · ' + catName(catKey(g)); g.plMode = 'one'; });
+    return removed;
+  }
   function catName(k) { if (k === 'none') return '분류 안 된 음악'; var c = state.settings.cats.filter(function (x) { return x.id === k; })[0]; return c ? c.name : k; }
   function catsHtml() {
     var s = state.settings, pc = effCats(), so = schedOn(), man = manualNow(), sk = so ? slotNow(new Date()) : -1;
@@ -1242,7 +1281,8 @@
     if (pc.length && !pc.some(function (k) { return catCount(k) > 0; })) h += '<div class="warn">고른 분류에 들어 있는 영상이 없습니다. 아래 재생 목록에서 영상마다 분류를 정해 주세요.</div>';
     h += '<div class="addrow" style="margin-top:10px"><button data-catsort>영상 분류하기 (썸네일 · 제목을 보면서)</button>' +
       '<button data-catedit' + (catsOpen ? ' class="on"' : '') + '>분류 고치기 · 추가 · 삭제</button>' +
-      '<button data-schededit' + (schedOpen ? ' class="on"' : '') + '>시간대별 자동 설정' + (so ? ' (켜짐)' : '') + '</button></div>';
+      '<button data-schededit' + (schedOpen ? ' class="on"' : '') + '>시간대별 자동 설정' + (so ? ' (켜짐)' : '') + '</button>' +
+      '<button data-catmerge>같은 분류 음악을 한 항목으로 합치기</button></div>';
     if (schedOpen) {
       h += '<div class="card"><b>시간대별 자동 분류</b><p class="note" style="margin:4px 0 8px">시간대마다 틀 분류를 정해 두면 그 시간에 자동으로 바뀝니다. 설정이 없는 시간에는 전체가 나옵니다. ' +
         '화면이나 위 버튼으로 직접 고르면 그 시간대가 끝날 때까지만 유지되고, 다음 시간대부터 다시 자동으로 돌아갑니다. 시간대가 겹치면 위에 있는 줄이 우선입니다.</p>' +
@@ -1697,6 +1737,12 @@
     if (cb && cb.hasAttribute('data-catview')) { adminFilter = cb.getAttribute('data-catview'); renderAdmin(); return; }
     if (t.hasAttribute('data-catedit')) { catsOpen = !catsOpen; renderAdmin(); return; }
     if (t.hasAttribute('data-schededit')) { schedOpen = !schedOpen; renderAdmin(); return; }
+    if (t.hasAttribute('data-catmerge')) {
+      if (!t.dataset.sure) { t.dataset.sure = '1'; t.textContent = '분류마다 음악 항목이 하나로 합쳐집니다 · 한 번 더 누르면 실행'; return; }
+      var mr = mergeMusic(); adminFilter = ''; renderAdmin(); if (mr) dirty();
+      setMsg(mr ? '음악 항목 ' + mr + '개를 합쳤습니다. 영상은 그대로 있고, 분류마다 한 항목에 모였습니다.' : '합칠 항목이 없습니다. 이미 분류마다 한 항목입니다.');
+      return;
+    }
     if (t.hasAttribute('data-csadd')) { state.settings.catSched.push({ from: '', to: '', days: 'all', cats: [] }); state.settings.catAuto = true; schedOpen = true; renderAdmin(); dirty(); return; }
     if (t.hasAttribute('data-csdel')) { state.settings.catSched.splice(+t.closest('[data-cs]').dataset.cs, 1); state.settings.playKey = ''; renderAdmin(); dirty(); return; }
     if (t.dataset.cscat) {
