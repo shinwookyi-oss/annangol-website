@@ -1,12 +1,159 @@
 {
-  "id": "week-2026-12-07-auto",
-  "schedule": {
-    "2026-12-07": {"main": "카레", "soup": "미역국", "sides": "김치 · 브로콜리 · 두부조림 · 멸치조림", "mainEn": "Korean curry", "soupEn": "Seaweed soup", "sidesEn": "Kimchi · Broccoli · Braised tofu · Braised anchovies", "kcal": "840", "pro": "38", "fat": "30"},
-    "2026-12-08": {"main": "소불고기", "soup": "된장찌개", "sides": "깍두기 · 시금치나물 · 계란말이 · 무생채", "mainEn": "Beef bulgogi", "soupEn": "Soybean paste stew", "sidesEn": "Radish kimchi · Spinach · Rolled omelet · Radish salad", "kcal": "840", "pro": "46", "fat": "32"},
-    "2026-12-09": {"main": "제육볶음", "soup": "계란국", "sides": "김치 · 미역줄기 · 콩자반 · 감자볶음", "mainEn": "Spicy stir-fried pork", "soupEn": "Egg drop soup", "sidesEn": "Kimchi · Seaweed stems · Sweet black beans · Stir-fried potato", "kcal": "860", "pro": "40", "fat": "33"},
-    "2026-12-10": {"main": "오징어볶음", "soup": "콩나물국", "sides": "깍두기 · 브로콜리 · 동그랑소세지 · 잡채", "mainEn": "Spicy stir-fried squid", "soupEn": "Bean sprout soup", "sidesEn": "Radish kimchi · Broccoli · Egg-battered sausage · Japchae", "kcal": "820", "pro": "41", "fat": "28"},
-    "2026-12-11": {"main": "태능 양념 돼지", "soup": "섞어탕국", "sides": "김치 · 시금치나물 · 계란말이 · 콩나물무침", "mainEn": "Taeneung-style marinated pork", "soupEn": "Seokkeo-tang soup", "sidesEn": "Kimchi · Spinach · Rolled omelet · Bean sprouts", "kcal": "900", "pro": "50", "fat": "37"},
-    "2026-12-12": {"main": "못난이 돼지", "soup": "순두부국", "sides": "깍두기 · 깻잎 · 동그랑소세지 · 콩자반", "mainEn": "Monnani pork", "soupEn": "Soft tofu soup", "sidesEn": "Radish kimchi · Perilla leaves · Egg-battered sausage · Sweet black beans", "kcal": "940", "pro": "49", "fat": "40"},
-    "2026-12-13": {"main": "불고기", "soup": "아난골 얼큰 게 해장국", "sides": "김치 · 미역줄기 · 감자볶음 · 오뎅", "mainEn": "Bulgogi", "soupEn": "AnnanGol spicy crab hangover soup", "sidesEn": "Kimchi · Seaweed stems · Stir-fried potato · Fish cake", "kcal": "870", "pro": "46", "fat": "29"}
+ "id": "week-2026-12-14-auto",
+ "schedule": {
+  "2026-12-14": {
+   "main": "제육볶음",
+   "soup": "콩나물국",
+   "sides": "깍두기 · 시금치나물 · 비엔나소세지볶음 · 콩자반",
+   "mainEn": "Spicy stir-fried pork",
+   "soupEn": "Bean sprout soup",
+   "sidesEn": "Radish kimchi · Spinach · Stir-fried Vienna sausage · Sweet black beans",
+   "kcal": "900",
+   "pro": "45",
+   "fat": "38"
+  },
+  "2026-12-15": {
+   "main": "소불고기",
+   "soup": "미역국",
+   "sides": "김치 · 브로콜리 · 계란말이 · 감자볶음",
+   "mainEn": "Beef bulgogi",
+   "soupEn": "Seaweed soup",
+   "sidesEn": "Kimchi · Broccoli · Rolled omelet · Stir-fried potato",
+   "kcal": "850",
+   "pro": "47",
+   "fat": "31"
+  },
+  "2026-12-16": {
+   "main": "카레",
+   "soup": "계란국",
+   "sides": "깍두기 · 무생채 · 동그랑소세지 · 멸치조림",
+   "mainEn": "Korean curry",
+   "soupEn": "Egg drop soup",
+   "sidesEn": "Radish kimchi · Radish salad · Egg-battered sausage · Braised anchovies",
+   "kcal": "800",
+   "pro": "34",
+   "fat": "27"
+  },
+  "2026-12-17": {
+   "main": "못난이 돼지",
+   "soup": "된장찌개",
+   "sides": "김치 · 깻잎 · 비엔나소세지볶음 · 잡채",
+   "mainEn": "Monnani pork",
+   "soupEn": "Soybean paste stew",
+   "sidesEn": "Kimchi · Perilla leaves · Stir-fried Vienna sausage · Japchae",
+   "kcal": "950",
+   "pro": "46",
+   "fat": "41"
+  },
+  "2026-12-18": {
+   "main": "오징어볶음",
+   "soup": "아난골 무국",
+   "sides": "깍두기 · 시금치나물 · 두부조림 · 콩나물무침",
+   "mainEn": "Spicy stir-fried squid",
+   "soupEn": "AnnanGol radish soup",
+   "sidesEn": "Radish kimchi · Spinach · Braised tofu · Bean sprouts",
+   "kcal": "760",
+   "pro": "42",
+   "fat": "22"
+  },
+  "2026-12-19": {
+   "main": "태능 양념 돼지",
+   "soup": "순두부국",
+   "sides": "김치 · 미역줄기 · 계란말이 · 감자볶음",
+   "mainEn": "Taeneung-style marinated pork",
+   "soupEn": "Soft tofu soup",
+   "sidesEn": "Kimchi · Seaweed stems · Rolled omelet · Stir-fried potato",
+   "kcal": "900",
+   "pro": "48",
+   "fat": "37"
+  },
+  "2026-12-20": {
+   "main": "불고기",
+   "soup": "섞어탕국",
+   "sides": "깍두기 · 브로콜리 · 비엔나소세지볶음 · 오뎅",
+   "mainEn": "Bulgogi",
+   "soupEn": "Seokkeo-tang soup",
+   "sidesEn": "Radish kimchi · Broccoli · Stir-fried Vienna sausage · Fish cake",
+   "kcal": "900",
+   "pro": "47",
+   "fat": "34"
+  },
+  "2026-12-21": {
+   "main": "소불고기",
+   "soup": "콩나물국",
+   "sides": "김치 · 깻잎 · 동그랑소세지 · 무생채",
+   "mainEn": "Beef bulgogi",
+   "soupEn": "Bean sprout soup",
+   "sidesEn": "Kimchi · Perilla leaves · Egg-battered sausage · Radish salad",
+   "kcal": "840",
+   "pro": "47",
+   "fat": "31"
+  },
+  "2026-12-22": {
+   "main": "제육볶음",
+   "soup": "아난골 얼큰 게 해장국",
+   "sides": "깍두기 · 시금치나물 · 비엔나소세지볶음 · 멸치조림",
+   "mainEn": "Spicy stir-fried pork",
+   "soupEn": "AnnanGol spicy crab hangover soup",
+   "sidesEn": "Radish kimchi · Spinach · Stir-fried Vienna sausage · Braised anchovies",
+   "kcal": "900",
+   "pro": "48",
+   "fat": "37"
+  },
+  "2026-12-23": {
+   "main": "오징어볶음",
+   "soup": "계란국",
+   "sides": "김치 · 브로콜리 · 두부조림 · 잡채",
+   "mainEn": "Spicy stir-fried squid",
+   "soupEn": "Egg drop soup",
+   "sidesEn": "Kimchi · Broccoli · Braised tofu · Japchae",
+   "kcal": "770",
+   "pro": "40",
+   "fat": "23"
+  },
+  "2026-12-24": {
+   "main": "못난이 돼지",
+   "soup": "미역국",
+   "sides": "깍두기 · 미역줄기 · 계란말이 · 콩자반",
+   "mainEn": "Monnani pork",
+   "soupEn": "Seaweed soup",
+   "sidesEn": "Radish kimchi · Seaweed stems · Rolled omelet · Sweet black beans",
+   "kcal": "920",
+   "pro": "46",
+   "fat": "39"
+  },
+  "2026-12-25": {
+   "main": "불고기",
+   "soup": "된장찌개",
+   "sides": "김치 · 시금치나물 · 비엔나소세지볶음 · 감자볶음",
+   "mainEn": "Bulgogi",
+   "soupEn": "Soybean paste stew",
+   "sidesEn": "Kimchi · Spinach · Stir-fried Vienna sausage · Stir-fried potato",
+   "kcal": "910",
+   "pro": "47",
+   "fat": "35"
+  },
+  "2026-12-26": {
+   "main": "카레",
+   "soup": "순두부국",
+   "sides": "깍두기 · 깻잎 · 동그랑소세지 · 콩나물무침",
+   "mainEn": "Korean curry",
+   "soupEn": "Soft tofu soup",
+   "sidesEn": "Radish kimchi · Perilla leaves · Egg-battered sausage · Bean sprouts",
+   "kcal": "810",
+   "pro": "35",
+   "fat": "28"
+  },
+  "2026-12-27": {
+   "main": "태능 양념 돼지",
+   "soup": "섞어탕국",
+   "sides": "김치 · 브로콜리 · 계란말이 · 오뎅",
+   "mainEn": "Taeneung-style marinated pork",
+   "soupEn": "Seokkeo-tang soup",
+   "sidesEn": "Kimchi · Broccoli · Rolled omelet · Fish cake",
+   "kcal": "900",
+   "pro": "50",
+   "fat": "37"
   }
+ }
 }
