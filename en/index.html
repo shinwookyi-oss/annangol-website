@@ -25,6 +25,11 @@
 <link rel="alternate" hreflang="pt" href="https://annangol.com/pt/">
 <link rel="alternate" hreflang="ru" href="https://annangol.com/ru/">
 <link rel="alternate" hreflang="x-default" href="https://annangol.com/">
+<meta property="og:url" content="https://annangol.com/en/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AnnanGol">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Restaurant", "name": "AnnanGol", "alternateName": "아난골", "image": "https://annangol.com/img/m_la_galbi.jpg", "logo": "https://annangol.com/img/annangol_logo.png", "telephone": "+1-703-914-4600", "servesCuisine": ["Korean", "Korean BBQ"], "hasMenu": "https://annangol.menu11.com/annandale/order", "address": {"@type": "PostalAddress", "streetAddress": "4215 Tom Davis Dr", "addressLocality": "Annandale", "addressRegion": "VA", "postalCode": "22003", "addressCountry": "US"}, "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "opens": "07:00", "closes": "22:00", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]}], "url": "https://annangol.com/en/", "inLanguage": "en", "description": "AnnanGol (아난골), Korean charcoal BBQ and home-style Korean food in Annandale, VA. LA galbi, pork galbi, jokbal, stews and hot pots. K-JjamBab tray breakfast every morning 7–10 AM."}</script>
 <link rel="icon" href="../img/favicon.png?v=2">
 <link rel="apple-touch-icon" href="../img/favicon.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -476,7 +481,7 @@ html:lang(ko) body,.kr,[lang=ko]{word-break:keep-all}
         <article class="dish"><img src="../img/m_buljokbal.jpg" loading="lazy" alt="Spicy braised pig's trotter on a griddle"><div class="b"><h3>Bul Jok Bal <span class="hot">🌶🌶🌶</span></h3><span class="k">불족발</span><p class="d">Spicy braised pig's trotter.</p></div></article>
         <article class="dish"><img src="../img/m_agujjim.jpg" loading="lazy" alt="Braised monkfish with bean sprouts in spicy sauce"><div class="b"><h3>Ah Gwi Jjim <span class="hot">🌶</span></h3><span class="k">아귀찜</span><p class="d">Braised monkfish in spicy sauce with bean sprouts.</p></div></article>
         <article class="dish"><img src="../img/m_buldakbal.jpg" loading="lazy" alt="Spicy stir-fried chicken feet with chili and sesame"><div class="b"><h3>Bul Dak Bal <span class="hot">🌶🌶🌶</span></h3><span class="k">불닭발</span><p class="d">Spicy stir-fried chicken feet.</p></div></article>
-        <article class="dish"><img src="../img/m_gamjatang.jpg" loading="lazy" alt="Pork backbone soup with perilla seed powder"><div class="b"><h3>Gamja Tang <span class="hot">🌶</span></h3><span class="k">감자탕</span><p class="d">Pork backbone soup with potatoes, cabbage and wild sesame.</p></div></article>
+        <article class="dish"><img src="../img/m_gamjatang.jpg" loading="lazy" alt="Pork backbone soup with perilla seed powder"><div class="b"><h3>Gamja Tang <span class="hot">🌶</span></h3><span class="k">감자탕</span><p class="d">Pork backbone soup with potatoes, cabbage and perilla seeds.</p></div></article>
       </div>
     </div>
   </section>
@@ -658,7 +663,8 @@ html:lang(ko) body,.kr,[lang=ko]{word-break:keep-all}
   <div class="wrap">
     <img src="../img/annangol_logo.png" alt="AnnanGol Korean Barbecue 아난골">
     <nav aria-label="Footer"><a href="#menu">Menu</a><a href="#breakfast">Breakfast</a><a href="#dosirock">Lunch Box</a><a href="#visit">Visit</a><a href="https://annangol.menu11.com/annandale/order" target="_blank" rel="noopener">Order online</a></nav>
-    <small>© 2026 AnnanGol · 아난골 Korean BBQ Restaurant · 4215 Tom Davis Dr, Annandale, VA 22003 · <a href="tel:+17039144600">(703) 914-4600</a></small>
+    <small>© <span id="yr">2026</span> AnnanGol · 아난골 Korean BBQ Restaurant · 4215 Tom Davis Dr, Annandale, VA 22003 · <a href="tel:+17039144600">(703) 914-4600</a></small>
+    <script>document.getElementById('yr').textContent=new Date().getFullYear()</script>
   </div>
 </footer>
 

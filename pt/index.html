@@ -25,6 +25,11 @@
 <link rel="alternate" hreflang="pt" href="https://annangol.com/pt/">
 <link rel="alternate" hreflang="ru" href="https://annangol.com/ru/">
 <link rel="alternate" hreflang="x-default" href="https://annangol.com/">
+<meta property="og:url" content="https://annangol.com/pt/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AnnanGol">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Restaurant", "name": "AnnanGol", "alternateName": "아난골", "image": "https://annangol.com/img/m_la_galbi.jpg", "logo": "https://annangol.com/img/annangol_logo.png", "telephone": "+1-703-914-4600", "servesCuisine": ["Korean", "Korean BBQ"], "hasMenu": "https://annangol.menu11.com/annandale/order", "address": {"@type": "PostalAddress", "streetAddress": "4215 Tom Davis Dr", "addressLocality": "Annandale", "addressRegion": "VA", "postalCode": "22003", "addressCountry": "US"}, "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "opens": "07:00", "closes": "22:00", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]}], "url": "https://annangol.com/pt/", "inLanguage": "pt", "description": "AnnanGol (아난골), churrasco coreano no carvão e comida coreana caseira em Annandale, VA. LA galbi, galbi de porco, jokbal, ensopados e panelas quentes. Café da manhã na bandeja K-JjamBab todas as manhãs, das 7h às 10h."}</script>
 <link rel="icon" href="../img/favicon.png?v=2">
 <link rel="apple-touch-icon" href="../img/favicon.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -596,15 +601,15 @@ html:lang(ko) body,.kr,[lang=ko]{word-break:keep-all}
       <p class="lead">O K-DosiRock leva o cardápio K-JjamBab do dia para viagem: arroz com ovo frito, um prato principal e acompanhamentos coreanos. Três tamanhos.</p>
       <div class="dr-grid">
         <article class="dr-card">
-          <img src="../img/dosirock_s.jpg" loading="lazy" width="442" height="297" alt="Small K-DosiRock lunch box with rice, fried egg, bulgogi and side dishes">
+          <img src="../img/dosirock_s.jpg" loading="lazy" width="442" height="297" alt="Marmita K-DosiRock pequena com arroz, ovo frito, bulgogi e acompanhamentos">
           <div class="b"><div class="t"><h3><span class="kr" >소</span>Pequena</h3><span class="p">$8.99</span></div><p class="d">Arroz, ovo frito, prato principal e 3 acompanhamentos.</p></div>
         </article>
         <article class="dr-card">
-          <img src="../img/dosirock_m.jpg" loading="lazy" width="496" height="333" alt="Medium K-DosiRock lunch box with extra bulgogi, soup and roasted gim">
+          <img src="../img/dosirock_m.jpg" loading="lazy" width="496" height="333" alt="Marmita K-DosiRock média com mais bulgogi, sopa e gim tostado (alga)">
           <div class="b"><div class="t"><h3><span class="kr" >중</span>Média</h3><span class="p">$10.99</span></div><p class="d">Mais prato principal e 3 acompanhamentos.</p><span class="plus">+ Sopa e gim tostado (alga)</span></div>
         </article>
         <article class="dr-card">
-          <img src="../img/dosirock_l.jpg" loading="lazy" width="1200" height="805" alt="Large K-DosiRock lunch box with rice, bulgogi, four side dishes, soup and roasted gim">
+          <img src="../img/dosirock_l.jpg" loading="lazy" width="1200" height="805" alt="Marmita K-DosiRock grande com arroz, bulgogi, quatro acompanhamentos, sopa e gim tostado (alga)">
           <div class="b"><div class="t"><h3><span class="kr" >대</span>Grande</h3><span class="p">$12.99</span></div><p class="d">A maior porção de prato principal e 4 acompanhamentos.</p><span class="plus">+ Sopa e gim tostado (alga)</span></div>
         </article>
       </div>
@@ -658,7 +663,8 @@ html:lang(ko) body,.kr,[lang=ko]{word-break:keep-all}
   <div class="wrap">
     <img src="../img/annangol_logo.png" alt="AnnanGol Korean Barbecue 아난골">
     <nav aria-label="Footer"><a href="#menu">Cardápio</a><a href="#breakfast">Café da manhã</a><a href="#dosirock">Marmita</a><a href="#visit">Visite</a><a href="https://annangol.menu11.com/annandale/order" target="_blank" rel="noopener">Peça online</a></nav>
-    <small>© 2026 AnnanGol · 아난골 Korean BBQ Restaurant · 4215 Tom Davis Dr, Annandale, VA 22003 · <a href="tel:+17039144600">(703) 914-4600</a></small>
+    <small>© <span id="yr">2026</span> AnnanGol · 아난골 Korean BBQ Restaurant · 4215 Tom Davis Dr, Annandale, VA 22003 · <a href="tel:+17039144600">(703) 914-4600</a></small>
+    <script>document.getElementById('yr').textContent=new Date().getFullYear()</script>
   </div>
 </footer>
 

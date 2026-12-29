@@ -29,6 +29,17 @@ LANGS = [  # code, native name, rtl, extra Google font family (or None)
     ('pt', 'Português', False, None),
     ('ru', 'Русский', False, None),
 ]
+LD = {
+    '@context': 'https://schema.org', '@type': 'Restaurant', 'name': 'AnnanGol', 'alternateName': '아난골',
+    'image': SITE + '/img/m_la_galbi.jpg', 'logo': SITE + '/img/annangol_logo.png', 'telephone': '+1-703-914-4600',
+    'servesCuisine': ['Korean', 'Korean BBQ'], 'hasMenu': 'https://annangol.menu11.com/annandale/order',
+    'address': {'@type': 'PostalAddress', 'streetAddress': '4215 Tom Davis Dr', 'addressLocality': 'Annandale',
+                'addressRegion': 'VA', 'postalCode': '22003', 'addressCountry': 'US'},
+    'openingHoursSpecification': [{'@type': 'OpeningHoursSpecification', 'opens': '07:00', 'closes': '22:00',
+        'dayOfWeek': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']}],
+}
+# Staff-only pages kept out of search results (the public API the home page reads stays crawlable).
+PRIVATE = ['admin', 'display', 'stats', 'board', 'screen', 'tv', 'api']
 FONT_NAME = {'zh': "'Noto Sans SC'", 'ar': "'Noto Sans Arabic'", 'am': "'Noto Sans Ethiopic'", 'fa': "'Vazirmatn'", 'bn': "'Noto Sans Bengali'"}
 
 PICKER_CSS = """
@@ -76,6 +87,11 @@ def build():
             alts += f'\n<link rel="alternate" hreflang="x-default" href="{SITE}/">'
             canon = SITE + '/' if root else f'{SITE}/{code}/'
             html = html.replace('<link rel="icon"', f'<link rel="canonical" href="{canon}">\n{alts}\n<link rel="icon"', 1)
+            # sharing tags + Restaurant structured data (hours, address, phone) for search engines
+            og = (f'<meta property="og:url" content="{canon}">\n<meta property="og:type" content="website">\n'
+                  '<meta property="og:site_name" content="AnnanGol">\n<meta name="twitter:card" content="summary_large_image">\n')
+            ld = dict(LD, url=canon, inLanguage=code, description=d['meta_desc'])
+            html = html.replace('<link rel="icon"', og + '<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False).replace('</', '<\\/') + '</script>\n<link rel="icon"', 1)
             html = html.replace('</style>', PICKER_CSS + '</style>', 1)
             if GA_ID:
                 html = html.replace('</head>', GA_SNIPPET.format(id=GA_ID), 1)
@@ -89,6 +105,15 @@ def build():
             out = 'index.html' if root else f'{code}/index.html'
             os.makedirs(os.path.dirname(out) or '.', exist_ok=True)
             open(out, 'w', encoding='utf-8').write(html)
+    # robots.txt + sitemap.xml (every language page, with its alternates)
+    open('robots.txt', 'w', encoding='utf-8').write(
+        'User-agent: *\nAllow: /display/api.php\n' + ''.join(f'Disallow: /{p}/\n' for p in PRIVATE) + f'\nSitemap: {SITE}/sitemap.xml\n')
+    links = ''.join(f'<xhtml:link rel="alternate" hreflang="{c}" href="{SITE}/{c}/"/>' for c, *_ in avail)
+    links += f'<xhtml:link rel="alternate" hreflang="x-default" href="{SITE}/"/>'
+    urls = [SITE + '/'] + [f'{SITE}/{c}/' for c, *_ in avail] + [SITE + '/survey/']
+    open('sitemap.xml', 'w', encoding='utf-8').write(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
+        + ''.join(f'<url><loc>{u}</loc>{links if not u.endswith("/survey/") else ""}</url>\n' for u in urls) + '</urlset>\n')
     left = re.findall(r'\{\{\w+\}\}', open('index.html', encoding='utf-8').read())
     print('built', [l[0] for l in avail], 'unfilled:', left)
 

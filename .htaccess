@@ -5,3 +5,6 @@
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
 </IfModule>
+
+# Unknown addresses get the AnnanGol "page not found" page.
+ErrorDocument 404 /404.html

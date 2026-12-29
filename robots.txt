@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /display/api.php
+Disallow: /admin/
+Disallow: /display/
+Disallow: /stats/
+Disallow: /board/
+Disallow: /screen/
+Disallow: /tv/
+Disallow: /api/
+
+Sitemap: https://annangol.com/sitemap.xml

@@ -624,7 +624,8 @@ footer small{font-size:13px;opacity:.8}
   <div class="wrap">
     <img src="img/annangol_logo.png" alt="AnnanGol Korean Barbecue 아난골">
     <nav aria-label="Footer"><a href="#menu">{{nav_menu}}</a><a href="#breakfast">{{nav_breakfast}}</a><a href="#dosirock">{{nav_dosirock}}</a><a href="#visit">{{nav_visit}}</a><a href="https://annangol.menu11.com/annandale/order" target="_blank" rel="noopener">{{order_online}}</a></nav>
-    <small>© 2026 AnnanGol · 아난골 Korean BBQ Restaurant · 4215 Tom Davis Dr, Annandale, VA 22003 · <a href="tel:+17039144600">(703) 914-4600</a></small>
+    <small>© <span id="yr">2026</span> AnnanGol · 아난골 Korean BBQ Restaurant · 4215 Tom Davis Dr, Annandale, VA 22003 · <a href="tel:+17039144600">(703) 914-4600</a></small>
+    <script>document.getElementById('yr').textContent=new Date().getFullYear()</script>
   </div>
 </footer>
 
