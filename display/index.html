@@ -847,13 +847,14 @@
       var y = ytParse(item.src), isList = !!y.list, multi = !isList && y.videos.length > 1;
       var oneEach = (isList || multi) && (item.plMode === 'one' || every(item) > 0);
       var shuf = !!state.settings.shuffle, vids = y.videos.slice();
-      if (shuf && multi && !oneEach) shuffleArr(vids);
-      var vi = multi && oneEach ? pickIdx(item.id, vids.length, shuf) : 0;
-      // 한 영상씩 트는 항목은 이어 볼 위치를 영상마다 따로 기억한다 (긴 영상 하나가 그 항목을 독차지하지 않도록)
-      var rkey = multi && oneEach ? item.id + '|' + vids[vi] : item.id;
+      // 셔플이면 "이어서 트는" 항목도 차례가 올 때마다 무작위로 고른 영상부터 튼다 (끊긴 영상을 매번 이어 틀지 않는다)
+      var perVid = multi && (oneEach || shuf), played = 1;
+      var vi = perVid ? pickIdx(item.id, vids.length, shuf) : 0;
+      // 이어 볼 위치는 영상마다 따로 기억한다 (긴 영상 하나가 그 항목을 독차지하지 않도록)
+      var rkey = perVid ? item.id + '|' + vids[vi] : item.id;
       // 시간 제한(분)이 있으면 그만큼만 틀고 넘어가며, 다음 차례에 끊긴 곳부터 이어서 튼다
       var cut = (parseFloat(item.maxMin) || 0) * 60000, cutTimer = null, startAt = 0, rs = (!isList && cut) ? resume[rkey] : null;
-      if (rs && multi && oneEach) { startAt = Math.floor(rs.t || 0); rs = null; }
+      if (rs && perVid) { startAt = Math.floor(rs.t || 0); rs = null; }
       if (rs) {
         var ri = vids.indexOf(rs.v);
         if (ri >= 0) { if (multi && !oneEach) { vids.splice(ri, 1); vids.unshift(rs.v); vi = 0; } else vi = ri; startAt = Math.floor(rs.t || 0); }
@@ -873,6 +874,13 @@
         else { cfg.videoId = vids[vi]; if (startAt) vars.start = startAt; }
         function multiNext() {   // 여러 영상을 넣은 항목: 다음 영상으로, 끝이면 다음 항목으로
           if (oneEach) { plIndex[item.id] = (vi + 1) % vids.length; return false; }
+          if (perVid) {   // 셔플: 남은 영상 가운데 무작위로, 이 항목의 영상 수만큼 틀면 다음 항목으로
+            if (++played > vids.length) return false;
+            vi = pickIdx(item.id, vids.length, true); rkey = item.id + '|' + vids[vi];
+            var r2 = cut ? resume[rkey] : null;
+            try { player.loadVideoById({ videoId: vids[vi], startSeconds: r2 ? Math.floor(r2.t || 0) : 0 }); } catch (x) { return false; }
+            after(25000, my); return true;
+          }
           vi++; if (vi >= vids.length) return false;
           try { player.loadVideoById(vids[vi]); } catch (x) { return false; }
           after(25000, my); return true;
